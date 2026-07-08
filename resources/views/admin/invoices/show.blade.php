@@ -276,8 +276,19 @@
                                             Reverse
                                         </button>
                                         @endpermission
-                                    @elseif($payment->is_reversed && $payment->reversal_note)
-                                        <span class="text-xs text-gray-400 italic" title="{{ $payment->reversal_note }}">note</span>
+                                    @elseif($payment->is_reversed)
+                                        @permission('record_invoice_payment')
+                                        @if(!in_array($invoice->status, ['void','declined','written_off']))
+                                        <button
+                                            onclick="document.getElementById('payment-modal').classList.remove('hidden')"
+                                            class="text-xs px-2 py-1 rounded border border-green-300 text-green-700 hover:bg-green-50" title="Record payment again">
+                                            Re-record
+                                        </button>
+                                        @endif
+                                        @endpermission
+                                        @if($payment->reversal_note)
+                                        <span class="text-xs text-gray-400 italic ml-1" title="{{ $payment->reversal_note }}">note</span>
+                                        @endif
                                     @endif
                                 </td>
                             </tr>

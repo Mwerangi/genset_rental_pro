@@ -274,8 +274,8 @@ class Invoice extends Model
                 $status = 'paid';
             } elseif ($totalPaid > 0) {
                 $status = 'partially_paid';
-            } elseif (in_array($status, ['partially_paid'])) {
-                // all payments removed — revert to sent if it was sent
+            } elseif (in_array($status, ['paid', 'partially_paid'])) {
+                // all payments removed/reversed — revert to sent or draft
                 $status = $this->sent_at ? 'sent' : 'draft';
             }
         }

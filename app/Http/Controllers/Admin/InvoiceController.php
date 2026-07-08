@@ -542,6 +542,9 @@ class InvoiceController extends Controller
             'reversed_at'  => now(),
         ]);
 
+        // Reverse the bank account balance and post a counter journal entry
+        app(JournalEntryService::class)->onPaymentReversed($payment);
+
         $invoice->recalculatePayments();
 
         UserActivityLog::record(

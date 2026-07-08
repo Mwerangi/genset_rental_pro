@@ -80,6 +80,29 @@ class BankAccountController extends Controller
                                       ->latest('transfer_date')
                                       ->take(50)->get();
 
+        // Compute running balance from all transactions (overrides stored current_balance
+        // which can drift if JE creation silently failed at payment time).
+        $moneyIn  = InvoicePayment::where('bank_account_id', $bankAccount->id)
+                                   ->where('is_reversed', false)
+                                   ->sum('amount');
+
+        $moneyOut = SupplierPayment::where('bank_account_id', $bankAccount->id)->sum('amount');
+
+        $cashOut  = CashRequest::where('bank_account_id', $bankAccount->id)
+                                ->whereIn('status', ['paid', 'retired'])
+                                ->sum('actual_amount');
+
+        $xferOut  = AccountTransfer::where('from_bank_account_id', $bankAccount->id)->sum('amount');
+        $xferIn   = AccountTransfer::where('to_bank_account_id', $bankAccount->id)->sum('amount');
+
+        $computedBalance = round($moneyIn + $xferIn - $moneyOut - $cashOut - $xferOut, 2);
+
+        // Sync stored balance so future increments stay accurate
+        if ($bankAccount->current_balance != $computedBalance) {
+            $bankAccount->update(['current_balance' => $computedBalance]);
+            $bankAccount->current_balance = $computedBalance;
+        }
+
         return view('admin.accounting.bank-accounts.show', compact('bankAccount', 'receipts', 'payments', 'cashDisbursements', 'transfersOut', 'transfersIn'));
     }
 

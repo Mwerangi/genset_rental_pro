@@ -268,6 +268,58 @@ class JournalEntryService
         return $je;
     }
 
+    /**
+     * When a payment is reversed:
+     *   DR 1140 Accounts Receivable  (amount)  — reinstates the AR
+     *   CR [bank COA account]        (amount)  — removes cash from bank
+     *
+     * Also decrements BankAccount::current_balance by the same amount that
+     * was added when the payment was originally recorded.
+     */
+    public function onPaymentReversed(InvoicePayment $payment): ?JournalEntry
+    {
+        $bankAccount = $payment->bankAccount;
+        if (!$bankAccount || !$bankAccount->account_id) return null;
+
+        $bankCoa = Account::find($bankAccount->account_id);
+        if (!$bankCoa) return null;
+
+        $ar = $this->account('1140');
+        if (!$ar) return null;
+
+        $invoice      = $payment->invoice;
+        $rate         = $invoice ? (float) ($invoice->exchange_rate_to_tzs ?? 1.0) : 1.0;
+        $amountInTzs  = round((float) $payment->amount * $rate, 2);
+        $currencyNote = ($invoice && $invoice->currency !== 'TZS')
+            ? " [{$invoice->currency} @ {$rate}]"
+            : '';
+
+        $lines = [
+            ['account_code' => '1140',          'debit' => $amountInTzs, 'credit' => 0,            'description' => 'AR reinstated — reversal of ' . ($payment->receipt_number ?? 'payment #' . $payment->id) . $currencyNote],
+            ['account_code' => $bankCoa->code,  'debit' => 0,            'credit' => $amountInTzs, 'description' => 'Payment reversed — ' . ($invoice->invoice_number ?? $payment->invoice_id) . $currencyNote],
+        ];
+
+        $je = $this->createAndPost(
+            "Reversal of payment on invoice " . ($invoice->invoice_number ?? $payment->invoice_id),
+            'payment_reversal',
+            $payment->id,
+            $lines,
+            now()->toDateString(),
+            auth()->id()
+        );
+
+        if ($je) {
+            // Mirror the same currency logic used when payment was recorded
+            $bankDecrement = ($bankAccount->currency !== 'TZS' && $invoice && $bankAccount->currency === $invoice->currency)
+                ? round((float) $payment->amount, 2)
+                : $amountInTzs;
+
+            BankAccount::where('id', $bankAccount->id)->decrement('current_balance', $bankDecrement);
+        }
+
+        return $je;
+    }
+
     // ─── HISTORICAL SALE — Cash Sale (no AR leg) ─────────────────────
 
     /**

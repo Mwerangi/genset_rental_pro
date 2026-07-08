@@ -90,7 +90,7 @@
                 </select>
             </div>
             <div class="min-w-40">
-                <label class="block text-xs font-medium text-gray-600 mb-1">Category</label>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Account (COA)</label>
                 <select name="category_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
                     <option value="">All Categories</option>
                     @foreach($categories as $cat)
@@ -265,7 +265,7 @@
                     <th class="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Expense #</th>
                     <th class="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Date</th>
                     <th class="text-left px-4 py-3 font-semibold text-gray-600">Description</th>
-                    <th class="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Category</th>
+                    <th class="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Account (COA)</th>
                     <th class="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Bank Account</th>
                     <th class="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Amt (excl. VAT)</th>
                     <th class="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">VAT</th>

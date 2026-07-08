@@ -33,13 +33,16 @@
                 </thead>
                 <tbody class="divide-y divide-gray-50">
                     @forelse($receipts as $pmt)
-                    <tr class="hover:bg-gray-50">
+                    <tr class="hover:bg-gray-50 {{ $pmt->is_reversed ? 'opacity-50' : '' }}">
                         <td class="px-4 py-2 text-xs text-gray-500">{{ $pmt->payment_date?->format('d M') }}</td>
                         <td class="px-4 py-2">
                             <a href="{{ route('admin.invoices.show', $pmt->invoice) }}" class="text-blue-600 hover:underline text-xs">{{ $pmt->invoice?->invoice_number }}</a>
                             <span class="text-xs text-gray-400 ml-1">{{ $pmt->invoice?->client?->name }}</span>
+                            @if($pmt->is_reversed)
+                                <span class="ml-1 px-1 py-0.5 rounded text-xs font-bold" style="background:#fef2f2;color:#991b1b;">REVERSED</span>
+                            @endif
                         </td>
-                        <td class="px-4 py-2 text-right font-semibold text-green-700 font-mono text-xs">+{{ number_format($pmt->amount, 0) }}</td>
+                        <td class="px-4 py-2 text-right font-semibold font-mono text-xs {{ $pmt->is_reversed ? 'line-through text-gray-400' : 'text-green-700' }}">+{{ number_format($pmt->amount, 0) }}</td>
                     </tr>
                     @empty
                     <tr><td colspan="3" class="px-4 py-6 text-center text-xs text-gray-400">No receipts yet.</td></tr>
