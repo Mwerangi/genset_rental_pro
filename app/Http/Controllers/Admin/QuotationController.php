@@ -666,4 +666,17 @@ class QuotationController extends Controller
 
         return $pdf->download($quotation->quotation_number . '.pdf');
     }
+
+    /**
+     * Stream quotation PDF inline for print preview (not downloaded)
+     */
+    public function previewPdf(Quotation $quotation)
+    {
+        $quotation->load(['quoteRequest.client', 'client', 'createdBy', 'items']);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.quotations.pdf', compact('quotation'));
+        $pdf->setPaper('A4', 'portrait');
+
+        return $pdf->stream($quotation->quotation_number . '.pdf');
+    }
 }

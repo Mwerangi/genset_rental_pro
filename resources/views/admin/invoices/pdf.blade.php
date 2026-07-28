@@ -61,6 +61,8 @@
         .bank-tbl .bv { font-weight: bold; color: #1a1a1a; }
         .terms-title { font-size: 8pt; font-weight: bold; text-transform: uppercase; color: #999; letter-spacing: 0.5px; margin-bottom: 4px; }
         .terms-body { font-size: 8.5pt; color: #555; line-height: 1.65; }
+        .terms-list { font-size: 8.5pt; color: #555; line-height: 1.65; margin: 0 0 0 16px; padding: 0; }
+        .terms-list li { margin-bottom: 3px; }
         .zero-rated { color: #166534; background: #f0fdf4; padding: 2px 6px; border-radius: 3px; font-size: 8pt; }
         .footer { margin-top: 20px; border-top: 1px solid #e0e0e0; padding-top: 9px; text-align: center; font-size: 7.5pt; color: #bbbbbb; line-height: 1.7; }
     </style>
@@ -301,12 +303,27 @@
     @endif
 
     {{-- NOTES & TERMS --}}
-    @if($invoice->terms_conditions || $invoice->payment_terms || $cs?->invoice_notes)
+    @php
+        // System-settings terms take precedence, then per-invoice terms.
+        $termsSource = $cs?->invoice_terms ?: $invoice->terms_conditions;
+        $termsList = filled($termsSource)
+            ? collect(preg_split('/\r\n|\r|\n/', $termsSource))
+                ->map(fn ($line) => trim(ltrim($line, "-*•\t ")))
+                ->filter()
+                ->values()
+                ->all()
+            : [];
+    @endphp
+    @if($termsList || $invoice->payment_terms || $cs?->invoice_notes)
     <hr class="divider-soft">
-    @if($invoice->terms_conditions)
+    @if($termsList)
     <div style="margin-bottom:7px;">
         <div class="terms-title">Terms &amp; Conditions</div>
-        <div class="terms-body">{{ $invoice->terms_conditions }}</div>
+        <ul class="terms-list">
+            @foreach($termsList as $term)
+                <li>{{ $term }}</li>
+            @endforeach
+        </ul>
     </div>
     @endif
     @if($invoice->payment_terms)
@@ -315,7 +332,7 @@
         <div class="terms-body">{{ $invoice->payment_terms }}</div>
     </div>
     @endif
-    @if(!$invoice->terms_conditions && !$invoice->payment_terms && $cs?->invoice_notes)
+    @if(!$termsList && $cs?->invoice_notes)
     <div>
         <div class="terms-title">Notes</div>
         <div class="terms-body">{{ $cs->invoice_notes }}</div>

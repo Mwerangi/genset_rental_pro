@@ -367,6 +367,19 @@ class InvoiceController extends Controller
         return $pdf->download($invoice->invoice_number . '.pdf');
     }
 
+    /**
+     * Stream invoice PDF inline for print preview (not downloaded).
+     */
+    public function previewPdf(Invoice $invoice)
+    {
+        $invoice->load(['client', 'booking.genset', 'booking.gensets', 'items', 'payments', 'createdBy']);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.invoices.pdf', compact('invoice'));
+        $pdf->setPaper('A4', 'portrait');
+
+        return $pdf->stream($invoice->invoice_number . '.pdf');
+    }
+
     // ─── Amendment Methods ────────────────────────────────────────────────────
 
     /**

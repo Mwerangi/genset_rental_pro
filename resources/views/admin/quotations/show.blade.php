@@ -439,6 +439,10 @@
                         </div>
                     @endif
 
+                    <a href="{{ route('admin.quotations.preview-pdf', $quotation) }}" target="_blank" rel="noopener" class="block w-full bg-slate-100 text-slate-800 px-4 py-2.5 rounded-lg hover:bg-slate-200 transition font-medium text-center">
+                        Preview PDF
+                    </a>
+
                     @if($quotation->status !== 'draft')
                         <a href="{{ route('admin.quotations.download-pdf', $quotation) }}" class="block w-full bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700 transition font-medium text-center">
                             Download PDF

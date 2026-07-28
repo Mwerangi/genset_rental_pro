@@ -25,7 +25,7 @@ class DatabaseSeeder extends Seeder
             PermissionsSeeder::class,
             ChartOfAccountsSeeder::class,
             ExpenseCategorySeeder::class,
-        ]);
+        ]); 
 
         User::firstOrCreate(
             ['email' => 'admin@milelepower.co.tz'],

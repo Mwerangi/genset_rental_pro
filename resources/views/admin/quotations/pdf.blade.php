@@ -328,22 +328,35 @@
     @endif
 
     {{-- TERMS & CONDITIONS --}}
+    @php
+        // System-settings terms take precedence, then per-quotation terms, then defaults.
+        $termsSource = $cs?->quotation_terms ?: $quotation->terms_conditions;
+
+        if (filled($termsSource)) {
+            // Split into individual bullet lines: support new-lines and common bullet chars.
+            $termsList = collect(preg_split('/\r\n|\r|\n/', $termsSource))
+                ->map(fn ($line) => trim(ltrim($line, "-*•\t ")))
+                ->filter()
+                ->values()
+                ->all();
+        } else {
+            $termsList = [
+                'The above quoted price is exclusive of VAT unless otherwise stated.',
+                "The rental period begins from the date of generator delivery to the client's site.",
+                'Payment is due within 7 days of invoice date unless otherwise agreed.',
+                'Fuel and consumables are the responsibility of the client unless stated otherwise.',
+                ($cs?->company_name ?? 'Milele Power') . ' reserves the right to withdraw this quotation if not accepted within the validity period.',
+                'All prices are subject to change without prior notice after the validity date.',
+            ];
+        }
+    @endphp
     <hr class="divider-soft">
     <div class="section-lbl" style="margin-bottom:7px;">Terms &amp; Conditions:</div>
-    @if($quotation->terms_conditions)
-        <div class="terms-body">{{ $quotation->terms_conditions }}</div>
-    @elseif($cs?->quotation_terms)
-        <div class="terms-body">{{ $cs->quotation_terms }}</div>
-    @else
-        <ul class="terms-list">
-            <li>The above quoted price is exclusive of VAT unless otherwise stated.</li>
-            <li>The rental period begins from the date of generator delivery to the client's site.</li>
-            <li>Payment is due within 7 days of invoice date unless otherwise agreed.</li>
-            <li>Fuel and consumables are the responsibility of the client unless stated otherwise.</li>
-            <li>{{ $cs?->company_name ?? 'Milele Power' }} reserves the right to withdraw this quotation if not accepted within the validity period.</li>
-            <li>All prices are subject to change without prior notice after the validity date.</li>
-        </ul>
-    @endif
+    <ul class="terms-list">
+        @foreach($termsList as $term)
+            <li>{{ $term }}</li>
+        @endforeach
+    </ul>
 
     {{-- SIGNATURE --}}
     <table style="width:100%; border-collapse:collapse; margin-top:28px;">
