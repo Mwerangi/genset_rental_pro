@@ -48,3 +48,4 @@ Thumbs.db
 
 # Static HTML templates / design assets (not part of the app)
 /FlexBiz/
+database/seeders/QuotationDemoSeeder.php
