@@ -14,8 +14,7 @@ use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
 {
-    private const MAX_ATTEMPTS = 5;
-    private const LOCKOUT_MINUTES = 30;
+    private const MAX_ATTEMPTS = 3;
 
     /**
      * Display the login view.
@@ -35,8 +34,7 @@ class AuthenticatedSessionController extends Controller
 
         if ($user && $user->isLocked()) {
             throw ValidationException::withMessages([
-                'email' => 'Your account is locked due to too many failed login attempts. Please try again in ' .
-                    ceil($user->locked_until->diffInMinutes(now())) . ' minutes or contact an administrator.',
+                'email' => 'Your account has been blocked due to too many failed login attempts. Please contact an administrator to regain access.',
             ]);
         }
 
@@ -46,7 +44,8 @@ class AuthenticatedSessionController extends Controller
             // Increment DB-based failed attempt counter
             if ($user) {
                 $attempts = $user->login_attempts + 1;
-                $lockedUntil = $attempts >= self::MAX_ATTEMPTS ? now()->addMinutes(self::LOCKOUT_MINUTES) : null;
+                // Permanent lockout once the max attempts is reached; only an admin can unlock.
+                $lockedUntil = $attempts >= self::MAX_ATTEMPTS ? now()->addYears(100) : null;
 
                 $user->update([
                     'login_attempts' => $attempts,
@@ -55,14 +54,14 @@ class AuthenticatedSessionController extends Controller
 
                 if ($lockedUntil) {
                     throw ValidationException::withMessages([
-                        'email' => 'Too many failed login attempts. Your account has been locked for ' . self::LOCKOUT_MINUTES . ' minutes.',
+                        'email' => 'Your account has been blocked after ' . self::MAX_ATTEMPTS . ' failed login attempts. Please contact an administrator to regain access.',
                     ]);
                 }
 
                 $remaining = self::MAX_ATTEMPTS - $attempts;
-                if ($remaining > 0 && $remaining <= 2) {
+                if ($remaining > 0) {
                     throw ValidationException::withMessages([
-                        'email' => trans('auth.failed') . " ({$remaining} attempt(s) remaining before lockout)",
+                        'email' => trans('auth.failed') . " ({$remaining} attempt(s) remaining before your account is blocked)",
                     ]);
                 }
             }
