@@ -314,7 +314,7 @@
                 ->all()
             : [];
     @endphp
-    @if($termsList || $invoice->payment_terms || $cs?->invoice_notes)
+    @if($termsList || $cs?->invoice_notes)
     <hr class="divider-soft">
     @if($termsList)
     <div style="margin-bottom:7px;">
@@ -324,12 +324,6 @@
                 <li>{{ $term }}</li>
             @endforeach
         </ul>
-    </div>
-    @endif
-    @if($invoice->payment_terms)
-    <div style="margin-bottom:7px;">
-        <div class="terms-title">Payment Terms</div>
-        <div class="terms-body">{{ $invoice->payment_terms }}</div>
     </div>
     @endif
     @if(!$termsList && $cs?->invoice_notes)
