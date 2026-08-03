@@ -175,9 +175,6 @@
                     @elseif($invoice->booking?->genset)
                     <tr><td class="fl">Generator:</td><td class="fv">{{ $invoice->booking->genset->name }}</td></tr>
                     @endif
-                    @if($invoice->payment_terms)
-                    <tr><td class="fl">Pay. Terms:</td><td class="fv">{{ $invoice->payment_terms }}</td></tr>
-                    @endif
                     <tr>
                         <td class="fl">Currency:</td>
                         <td class="fv">
