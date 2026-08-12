@@ -326,14 +326,8 @@ class BankStatementController extends Controller
                 'journal_entry_id'  => $je->id,
             ]);
 
-            // Sync bank account current_balance:
-            // credit = money IN to the bank  → increment
-            // debit  = money OUT of the bank → decrement
-            if ($transaction->type === 'credit') {
-                BankAccount::where('id', $bankAccount->id)->increment('current_balance', $transaction->amount);
-            } else {
-                BankAccount::where('id', $bankAccount->id)->decrement('current_balance', $transaction->amount);
-            }
+            // Keep the bank account balance derived from the posted ledger, never from ad hoc increments.
+            $bankAccount->syncCurrentBalance();
         });
 
         return back()->with('success', "Transaction posted → JE created.");
@@ -411,12 +405,8 @@ class BankStatementController extends Controller
                 $posted++;
             }
 
-            // Apply net balance change to the bank account in one query
-            if ($netBalanceChange > 0) {
-                BankAccount::where('id', $bankAccount->id)->increment('current_balance', $netBalanceChange);
-            } elseif ($netBalanceChange < 0) {
-                BankAccount::where('id', $bankAccount->id)->decrement('current_balance', abs($netBalanceChange));
-            }
+            // Recalculate from the actual posted bank statement transactions instead of mutating current_balance directly.
+            $bankAccount->syncCurrentBalance();
         });
 
         $msg = "{$posted} transaction(s) posted successfully.";

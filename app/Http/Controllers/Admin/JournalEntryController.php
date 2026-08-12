@@ -294,13 +294,7 @@ class JournalEntryController extends Controller
                 $bankStatement = $bankTx->bankStatement;
                 $bankAccount   = $bankStatement?->bankAccount;
                 if ($bankAccount) {
-                    if ($bankTx->type === 'credit') {
-                        // Was incremented on post → decrement to undo
-                        BankAccount::where('id', $bankAccount->id)->decrement('current_balance', (float) $bankTx->amount);
-                    } else {
-                        // Was decremented on post → increment to undo
-                        BankAccount::where('id', $bankAccount->id)->increment('current_balance', (float) $bankTx->amount);
-                    }
+                    $bankAccount->syncCurrentBalance();
                 }
 
                 $bankTx->update([

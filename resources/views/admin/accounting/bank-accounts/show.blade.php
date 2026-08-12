@@ -119,6 +119,41 @@
         </table>
     </div>
 
+    <!-- Direct Expense Outflows -->
+    <div class="mt-6 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-gray-100 bg-red-50">
+            <p class="font-semibold text-red-800">Direct Expense Outflows</p>
+        </div>
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 border-b border-gray-100">
+                <tr>
+                    <th class="text-left px-4 py-2 text-xs font-medium text-gray-500">Date</th>
+                    <th class="text-left px-4 py-2 text-xs font-medium text-gray-500">Expense #</th>
+                    <th class="text-left px-4 py-2 text-xs font-medium text-gray-500">Description</th>
+                    <th class="text-left px-4 py-2 text-xs font-medium text-gray-500">Status</th>
+                    <th class="text-right px-4 py-2 text-xs font-medium text-gray-500">Amount</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50">
+                @forelse($expenses as $expense)
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-2 text-xs text-gray-500">{{ $expense->expense_date?->format('d M Y') }}</td>
+                    <td class="px-4 py-2">
+                        <a href="{{ route('admin.accounting.expenses.show', $expense) }}" class="text-blue-600 hover:underline text-xs font-mono">{{ $expense->expense_number }}</a>
+                    </td>
+                    <td class="px-4 py-2 text-xs text-gray-700">{{ Str::limit($expense->description, 50) }}</td>
+                    <td class="px-4 py-2">
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium {{ $expense->status_style }}">{{ $expense->status_label }}</span>
+                    </td>
+                    <td class="px-4 py-2 text-right font-semibold text-red-700 font-mono text-xs">-{{ number_format($expense->total_amount, 0) }}</td>
+                </tr>
+                @empty
+                <tr><td colspan="5" class="px-4 py-6 text-center text-xs text-gray-400">No direct expenses from this account yet.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
     <!-- Internal Transfers -->
     @if($transfersOut->isNotEmpty() || $transfersIn->isNotEmpty())
     <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">

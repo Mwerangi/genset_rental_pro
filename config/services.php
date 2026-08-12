@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'instagram' => [
+        'token'        => env('INSTAGRAM_ACCESS_TOKEN'),
+        'user_id'      => env('INSTAGRAM_USER_ID'),
+        'limit'        => env('INSTAGRAM_LIMIT', 8),
+        'cache_minutes' => env('INSTAGRAM_CACHE_MINUTES', 30),
+        'profile_url'  => env('INSTAGRAM_PROFILE_URL'),
+    ],
+
 ];

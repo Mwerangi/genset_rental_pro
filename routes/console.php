@@ -26,3 +26,16 @@ Schedule::call(function () {
         \Illuminate\Support\Facades\Log::error('Daily close scheduler error: ' . $e->getMessage());
     }
 })->everyMinute()->name('accounting-daily-close-check')->withoutOverlapping();
+
+// ── Instagram feed ────────────────────────────────────────────────────────────
+// Warm the landing-page feed cache every 30 minutes, and refresh the long-lived
+// access token weekly so it never expires.
+Schedule::command('instagram:refresh')
+    ->everyThirtyMinutes()
+    ->name('instagram-feed-refresh')
+    ->withoutOverlapping();
+
+Schedule::command('instagram:refresh --token')
+    ->weekly()
+    ->name('instagram-token-refresh')
+    ->withoutOverlapping();

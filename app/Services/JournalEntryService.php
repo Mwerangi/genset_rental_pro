@@ -255,14 +255,7 @@ class JournalEntryService
         );
 
         if ($je) {
-            // Increment bank balance in the account's own currency.
-            // If the bank account holds the same currency as the invoice (e.g. both USD),
-            // store the native payment amount. Otherwise store the TZS equivalent.
-            $bankIncrement = ($bankAccount->currency !== 'TZS' && $invoice && $bankAccount->currency === $invoice->currency)
-                ? round((float) $payment->amount, 2)
-                : $amountInTzs;
-
-            BankAccount::where('id', $bankAccount->id)->increment('current_balance', $bankIncrement);
+            $bankAccount->syncCurrentBalance();
         }
 
         return $je;
@@ -309,12 +302,7 @@ class JournalEntryService
         );
 
         if ($je) {
-            // Mirror the same currency logic used when payment was recorded
-            $bankDecrement = ($bankAccount->currency !== 'TZS' && $invoice && $bankAccount->currency === $invoice->currency)
-                ? round((float) $payment->amount, 2)
-                : $amountInTzs;
-
-            BankAccount::where('id', $bankAccount->id)->decrement('current_balance', $bankDecrement);
+            $bankAccount->syncCurrentBalance();
         }
 
         return $je;
@@ -416,11 +404,7 @@ class JournalEntryService
         );
 
         if ($je) {
-            $bankIncrement = ($bankAccount->currency !== 'TZS' && $invoice->currency === $bankAccount->currency)
-                ? round((float) $invoice->total_amount, 2)
-                : $total;
-
-            BankAccount::where('id', $bankAccount->id)->increment('current_balance', $bankIncrement);
+            $bankAccount->syncCurrentBalance();
         }
 
         return $je;
@@ -518,8 +502,7 @@ class JournalEntryService
         );
 
         if ($je) {
-            // Decrement bank balance by net amount paid out
-            BankAccount::where('id', $bankAccount->id)->decrement('current_balance', $net);
+            $bankAccount->syncCurrentBalance();
         }
 
         return $je;
@@ -576,7 +559,7 @@ class JournalEntryService
         );
 
         if ($je) {
-            BankAccount::where('id', $bankAccount->id)->decrement('current_balance', $total);
+            $bankAccount->syncCurrentBalance();
             $expense->update(['journal_entry_id' => $je->id, 'status' => 'posted']);
         }
 
@@ -960,7 +943,7 @@ class JournalEntryService
             );
 
             if ($je) {
-                BankAccount::where('id', $bankAccountId)->decrement('current_balance', $cost);
+                $bankAccount->syncCurrentBalance();
             }
 
             return $je;
@@ -976,6 +959,44 @@ class JournalEntryService
                 ['account_code' => '2210', 'debit' => 0,     'credit' => $cost, 'description' => "Loan for — {$genset->asset_number}"],
             ],
             $date,
+            auth()->id()
+        );
+    }
+
+    // ─── EXTERNAL ACCOUNT TOP-UP ─────────────────────────────────────
+
+    /**
+     * Direct external cash injection into a bank account.
+     * This is not an internal transfer, so no FX conversion is applied.
+     * The deposit is treated as a funding source from a liability/equity account.
+     */
+    public function onAccountTopUp(BankAccount $bankAccount, float $amount, string $source, ?string $date = null, ?string $description = null): ?JournalEntry
+    {
+        if (!$bankAccount->account_id || $amount <= 0) return null;
+
+        $bankCoa = Account::find($bankAccount->account_id);
+        if (!$bankCoa) return null;
+
+        $fundingAccount = Account::whereIn('code', ['2210', '3100', '3110'])
+            ->where('is_active', true)
+            ->first()
+            ?? Account::where('type', 'equity')->where('is_active', true)->first()
+            ?? Account::where('type', 'liability')->where('is_active', true)->first();
+
+        if (!$fundingAccount) return null;
+
+        $topupDate = $date ?? now()->toDateString();
+        $topupDescription = $description ?? "Account top-up via {$source}";
+
+        return $this->createAndPost(
+            $topupDescription,
+            'bank_account_topup',
+            (int) $bankAccount->id,
+            [
+                ['account_code' => $bankCoa->code, 'debit' => $amount, 'credit' => 0, 'description' => "External deposit to {$bankAccount->name} ({$source})"],
+                ['account_code' => $fundingAccount->code, 'debit' => 0, 'credit' => $amount, 'description' => "Funding source — {$source}"],
+            ],
+            $topupDate,
             auth()->id()
         );
     }

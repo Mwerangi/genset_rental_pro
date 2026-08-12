@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\AccountTransfer;
 use App\Models\BankAccount;
 use App\Models\CashRequest;
+use App\Models\Expense;
 use App\Models\InvoicePayment;
 use App\Models\SupplierPayment;
 use Illuminate\Http\Request;
@@ -39,11 +40,11 @@ class BankAccountController extends Controller
             'account_number'  => 'nullable|string|max:100',
             'account_id'      => 'required|exists:accounts,id',
             'currency'        => 'required|string|max:10',
-            'current_balance' => 'required|numeric',
             'notes'           => 'nullable|string',
         ]);
 
-        BankAccount::create($data + ['is_active' => true]);
+        $bankAccount = BankAccount::create($data + ['current_balance' => 0, 'is_active' => true]);
+        $bankAccount->syncCurrentBalance();
 
         return redirect()->route('admin.accounting.bank-accounts.index')
                          ->with('success', 'Bank account created.');
@@ -70,6 +71,12 @@ class BankAccountController extends Controller
                                         ->latest('paid_at')
                                         ->take(50)->get();
 
+        $expenses = Expense::with('category', 'createdBy')
+                          ->where('bank_account_id', $bankAccount->id)
+                          ->whereIn('status', ['approved', 'posted'])
+                          ->latest('expense_date')
+                          ->take(50)->get();
+
         $transfersOut = AccountTransfer::with('toAccount')
                                        ->where('from_bank_account_id', $bankAccount->id)
                                        ->latest('transfer_date')
@@ -80,30 +87,16 @@ class BankAccountController extends Controller
                                       ->latest('transfer_date')
                                       ->take(50)->get();
 
-        // Compute running balance from all transactions (overrides stored current_balance
-        // which can drift if JE creation silently failed at payment time).
-        $moneyIn  = InvoicePayment::where('bank_account_id', $bankAccount->id)
-                                   ->where('is_reversed', false)
-                                   ->sum('amount');
-
-        $moneyOut = SupplierPayment::where('bank_account_id', $bankAccount->id)->sum('amount');
-
-        $cashOut  = CashRequest::where('bank_account_id', $bankAccount->id)
-                                ->whereIn('status', ['paid', 'retired'])
-                                ->sum('actual_amount');
-
-        $xferOut  = AccountTransfer::where('from_bank_account_id', $bankAccount->id)->sum('amount');
-        $xferIn   = AccountTransfer::where('to_bank_account_id', $bankAccount->id)->sum('amount');
-
-        $computedBalance = round($moneyIn + $xferIn - $moneyOut - $cashOut - $xferOut, 2);
+        // Compute running balance in the account's own currency from all bank-linked activity.
+        $computedBalance = $bankAccount->computeBalanceFromLedger();
 
         // Sync stored balance so future increments stay accurate
         if ($bankAccount->current_balance != $computedBalance) {
-            $bankAccount->update(['current_balance' => $computedBalance]);
+            $bankAccount->syncCurrentBalance();
             $bankAccount->current_balance = $computedBalance;
         }
 
-        return view('admin.accounting.bank-accounts.show', compact('bankAccount', 'receipts', 'payments', 'cashDisbursements', 'transfersOut', 'transfersIn'));
+        return view('admin.accounting.bank-accounts.show', compact('bankAccount', 'receipts', 'payments', 'cashDisbursements', 'expenses', 'transfersOut', 'transfersIn'));
     }
 
     public function edit(BankAccount $bankAccount)
@@ -125,15 +118,49 @@ class BankAccountController extends Controller
             'account_number'  => 'nullable|string|max:100',
             'account_id'      => 'required|exists:accounts,id',
             'currency'        => 'required|string|max:10',
-            'current_balance' => 'required|numeric',
             'notes'           => 'nullable|string',
             'is_active'       => 'boolean',
         ]);
 
         $bankAccount->update($data);
+        $bankAccount->syncCurrentBalance();
 
         return redirect()->route('admin.accounting.bank-accounts.index')
                          ->with('success', 'Bank account updated.');
+    }
+
+    public function topUp(Request $request)
+    {
+        $data = $request->validate([
+            'bank_account_id' => 'required|exists:bank_accounts,id',
+            'amount'          => 'required|numeric|min:0.01',
+            'topup_date'      => 'required|date',
+            'source'          => 'nullable|string|max:255',
+            'description'     => 'nullable|string|max:255',
+        ]);
+
+        $bankAccount = BankAccount::findOrFail($data['bank_account_id']);
+        $amount = round((float) $data['amount'], 2);
+
+        $source = $data['source'] ?? 'External funding';
+        $description = $data['description'] ?? "Account top-up — {$source}";
+
+        $je = app(\App\Services\JournalEntryService::class)->onAccountTopUp(
+            $bankAccount,
+            $amount,
+            $source,
+            $data['topup_date'],
+            $description
+        );
+
+        if (!$je) {
+            return back()->with('error', 'Unable to post the account top-up. Please ensure the chart of accounts is configured for external funding.');
+        }
+
+        $bankAccount->syncCurrentBalance();
+
+        return redirect()->route('admin.accounting.bank-accounts.index')
+            ->with('success', "Account top-up posted successfully to {$bankAccount->name}. ");
     }
 
     public function destroy(BankAccount $bankAccount)

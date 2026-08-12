@@ -35,8 +35,10 @@ use App\Http\Controllers\Admin\QuotationItemTypeController;
 use App\Http\Controllers\QuoteRequestController as PublicQuoteRequestController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+Route::get('/', function (\App\Services\InstagramFeedService $instagram) {
+    return view('welcome', [
+        'instagramPosts' => $instagram->getRecentMedia(),
+    ]);
 });
 
 // Public quote request submission (from landing page)
@@ -327,6 +329,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
             Route::get('/accounting/bank-accounts/{bankAccount}/edit', [BankAccountController::class, 'edit'])->name('accounting.bank-accounts.edit');
             Route::put('/accounting/bank-accounts/{bankAccount}', [BankAccountController::class, 'update'])->name('accounting.bank-accounts.update');
             Route::delete('/accounting/bank-accounts/{bankAccount}', [BankAccountController::class, 'destroy'])->name('accounting.bank-accounts.destroy');
+            Route::post('/accounting/bank-accounts/top-up', [BankAccountController::class, 'topUp'])->name('accounting.bank-accounts.top-up');
             Route::post('/accounting/account-transfers', [AccountTransferController::class, 'store'])->name('accounting.account-transfers.store');
             Route::post('/accounting/account-transfers/{accountTransfer}/reverse', [AccountTransferController::class, 'reverse'])->name('accounting.account-transfers.reverse');
         });

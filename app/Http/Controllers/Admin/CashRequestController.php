@@ -320,8 +320,10 @@ class CashRequestController extends Controller
             $je = app(JournalEntryService::class)->onCashRequestDisbursed($cashRequest);
 
             if ($je) {
-                BankAccount::where('id', $request->bank_account_id)
-                           ->decrement('current_balance', (float) $cashRequest->total_amount);
+                $bankAccount = BankAccount::find($request->bank_account_id);
+                if ($bankAccount) {
+                    $bankAccount->syncCurrentBalance();
+                }
 
                 // Auto-create the linked Expense record
                 $expense = Expense::create([

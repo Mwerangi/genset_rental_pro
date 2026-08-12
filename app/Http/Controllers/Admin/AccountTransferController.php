@@ -13,6 +13,33 @@ use Illuminate\Support\Facades\DB;
 
 class AccountTransferController extends Controller
 {
+    protected function convertTransferAmount(float $amount, string $fromCurrency, string $toCurrency, float $exchangeRate): float
+    {
+        if ($fromCurrency === $toCurrency) {
+            return $amount;
+        }
+
+        if ($exchangeRate <= 0) {
+            throw new \InvalidArgumentException('Exchange rate must be greater than zero for FX transfers.');
+        }
+
+        // Standard convention in this app: exchange_rate is stored as TZS per 1 USD.
+        // Examples: 1 USD = 2600 TZS, so TZS -> USD = TZS / 2600 and USD -> TZS = USD * 2600.
+        if ($fromCurrency === 'TZS' && $toCurrency !== 'TZS') {
+            return round($amount / $exchangeRate, 2);
+        }
+
+        if ($fromCurrency !== 'TZS' && $toCurrency === 'TZS') {
+            return round($amount * $exchangeRate, 2);
+        }
+
+        if ($fromCurrency !== 'TZS' && $toCurrency !== 'TZS') {
+            return round($amount, 2);
+        }
+
+        return $amount;
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -32,15 +59,23 @@ class AccountTransferController extends Controller
             return back()->with('error', "Insufficient balance in {$from->name}. Available: {$from->currency} " . number_format($from->current_balance, 0));
         }
 
-        // Determine destination amount
-        $isFx     = $from->currency !== $to->currency;
-        $toAmount = $isFx && !empty($data['to_amount'])
-            ? (float) $data['to_amount']
+        $isFx = $from->currency !== $to->currency;
+        $exchangeRate = $isFx && !empty($data['exchange_rate']) ? (float) $data['exchange_rate'] : null;
+
+        if ($isFx && !$exchangeRate) {
+            return back()->with('error', 'An exchange rate is required for cross-currency transfers.');
+        }
+
+        $toAmount = $isFx
+            ? (float) ($data['to_amount'] ?? $this->convertTransferAmount((float) $data['amount'], $from->currency, $to->currency, $exchangeRate))
             : (float) $data['amount'];
 
-        $exchangeRate = $isFx && !empty($data['exchange_rate'])
-            ? (float) $data['exchange_rate']
-            : null;
+        if ($isFx && !empty($data['to_amount'])) {
+            $expectedAmount = $this->convertTransferAmount((float) $data['amount'], $from->currency, $to->currency, $exchangeRate);
+            if (abs($expectedAmount - $toAmount) > 0.01) {
+                return back()->with('error', 'The destination amount does not match the exchange rate for this currency transfer.');
+            }
+        }
 
         DB::transaction(function () use ($data, $from, $to, $toAmount, $exchangeRate, $isFx) {
             $transfer = AccountTransfer::create([
@@ -62,11 +97,9 @@ class AccountTransferController extends Controller
                 $transfer->update(['journal_entry_id' => $je->id]);
             }
 
-            // Update balances — source loses `amount`, destination gains `to_amount`
-            BankAccount::where('id', $transfer->from_bank_account_id)
-                       ->decrement('current_balance', (float) $transfer->amount);
-            BankAccount::where('id', $transfer->to_bank_account_id)
-                       ->increment('current_balance', (float) $transfer->to_amount);
+            // Rebuild balances from the posted ledger totals so FX and native-currency values do not overlap.
+            $from->syncCurrentBalance();
+            $to->syncCurrentBalance();
         });
 
         $msg = 'Transfer completed successfully.';
@@ -90,16 +123,22 @@ class AccountTransferController extends Controller
         $toAmt   = $transfer->to_amount ? (float) $transfer->to_amount : $fromAmt;
         $isFx    = $transfer->isFxTransfer();
 
-        // Guard: destination must still have enough balance to reverse
+        // Guard: destination must still have enough native-currency balance to reverse the
+        // destination-side movement. This must be checked in that account's own currency.
         if ($to->current_balance < $toAmt) {
             return back()->with('error',
                 "Cannot reverse: {$to->name} only has {$to->currency} " . number_format($to->current_balance, 2) . " but reversal needs {$to->currency} " . number_format($toAmt, 2) . ".");
         }
 
+        // Prevent calling reverse twice or attempting to reverse a tacked-on FX drift.
+        if (!$transfer->journal_entry_id && $transfer->reversal_of_transfer_id) {
+            return back()->with('error', 'This transfer reversal cannot be processed again.');
+        }
+
         DB::transaction(function () use ($transfer, $from, $to, $fromAmt, $toAmt, $isFx) {
-            // 1. Restore balances — undo the original transfer
-            BankAccount::where('id', $from->id)->increment('current_balance', $fromAmt);
-            BankAccount::where('id', $to->id)->decrement('current_balance', $toAmt);
+            // 1. Restore balances by recalculating the ledger instead of mutating current_balance directly.
+            $from->syncCurrentBalance();
+            $to->syncCurrentBalance();
 
             // 2. Determine TZS amounts for the reversal JE (functional currency)
             //    Must mirror the same logic used in JournalEntryService::onAccountTransfer

@@ -18,6 +18,94 @@ class BankAccount extends Model
         'is_active'       => 'boolean',
     ];
 
+    /**
+     * Calculate the current balance from the causal cash-flow inputs.
+     * The balance must be computed in the bank account's own currency, never by
+     * mixing TZS and USD amounts in a single subtotal.
+     */
+    public static function calculateNetBalanceFromTotals(array $totals): float
+    {
+        $moneyIn = (float) ($totals['money_in'] ?? 0);
+        $moneyOut = (float) ($totals['money_out'] ?? 0);
+        $cashOut = (float) ($totals['cash_out'] ?? 0);
+        $expenseOut = (float) ($totals['expense_out'] ?? 0);
+        $xferIn = (float) ($totals['transfer_in'] ?? 0);
+        $xferOut = (float) ($totals['transfer_out'] ?? 0);
+        $statementIn = (float) ($totals['statement_in'] ?? 0);
+        $statementOut = (float) ($totals['statement_out'] ?? 0);
+
+        return round($moneyIn + $xferIn + $statementIn - $moneyOut - $cashOut - $expenseOut - $xferOut - $statementOut, 2);
+    }
+
+    /**
+     * Rebuild this bank account's balance in its own native currency from all bank-linked activity.
+     */
+    public function computeBalanceFromLedger(): float
+    {
+        $moneyIn = (float) $this->invoicePayments()
+            ->where('is_reversed', false)
+            ->sum('amount');
+
+        $moneyOut = (float) $this->supplierPayments()->sum('amount');
+
+        $cashOut = (float) $this->cashRequests()
+            ->whereIn('status', ['paid', 'retired'])
+            ->sum('actual_amount');
+
+        $expenseOut = (float) $this->expenses()
+            ->whereIn('status', ['approved', 'posted'])
+            ->sum('total_amount');
+
+        $directTopUps = (float) JournalEntryLine::where('account_id', $this->account_id)
+            ->whereHas('journalEntry', function ($query) {
+                $query->where('status', 'posted')
+                    ->where('source_type', 'bank_account_topup');
+            })
+            ->sum('debit');
+
+        $xferIn = (float) AccountTransfer::where('to_bank_account_id', $this->id)
+            ->get()
+            ->sum(fn ($transfer) => $transfer->to_currency === $this->currency ? (float) $transfer->destinationAmount() : 0);
+
+        $xferOut = (float) AccountTransfer::where('from_bank_account_id', $this->id)
+            ->get()
+            ->sum(fn ($transfer) => $transfer->from_currency === $this->currency ? (float) $transfer->sourceAmount() : 0);
+
+        $statementIn = (float) BankTransaction::whereHas('bankStatement', fn($query) => $query->where('bank_account_id', $this->id))
+            ->where('status', 'posted')
+            ->where('type', 'credit')
+            ->sum('amount');
+
+        $statementOut = (float) BankTransaction::whereHas('bankStatement', fn($query) => $query->where('bank_account_id', $this->id))
+            ->where('status', 'posted')
+            ->where('type', 'debit')
+            ->sum('amount');
+
+        return self::calculateNetBalanceFromTotals([
+            'money_in' => $moneyIn + $directTopUps,
+            'money_out' => $moneyOut,
+            'cash_out' => $cashOut,
+            'expense_out' => $expenseOut,
+            'transfer_in' => $xferIn,
+            'transfer_out' => $xferOut,
+            'statement_in' => $statementIn,
+            'statement_out' => $statementOut,
+        ]);
+    }
+
+    /**
+     * Keep current_balance synchronized with the posted ledger data.
+     * This is the single balance-sync path for all bank accounts.
+     */
+    public function syncCurrentBalance(): float
+    {
+        $balance = $this->computeBalanceFromLedger();
+        $this->updateQuietly(['current_balance' => $balance]);
+        $this->current_balance = $balance;
+
+        return $balance;
+    }
+
     // ─── Relationships ───────────────────────────────────────────────
 
     public function account(): BelongsTo

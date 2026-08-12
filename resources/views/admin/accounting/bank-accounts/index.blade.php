@@ -5,9 +5,13 @@
             <p class="text-gray-500 mt-1">Registered payment accounts and balances</p>
         </div>
         <div class="flex items-center gap-3">
-            <button @click="transferOpen = true"                class="inline-flex items-center gap-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50">
+            <button @click="transferOpen = true" class="inline-flex items-center gap-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
                 Transfer Funds
+            </button>
+            <button @click="topUpOpen = true" class="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Top Up Account
             </button>
             <a href="{{ route('admin.accounting.bank-accounts.create') }}"
                class="inline-flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700">
@@ -89,15 +93,15 @@
                                 <div>
                                     <label class="block text-xs font-medium text-gray-600 mb-1">
                                         Exchange Rate <span class="text-red-500">*</span>
-                                        <span class="font-normal text-gray-400" x-text="fromCurrency && toCurrency ? '— 1 ' + fromCurrency + ' = ? ' + toCurrency : ''"></span>
+                                        <span class="font-normal text-gray-400" x-text="fromCurrency && toCurrency ? '— 1 USD = ? TZS' : ''"></span>
                                     </label>
                                     <input type="number" name="exchange_rate" x-model="exchangeRate"
                                         @input="calcToAmount()"
                                         @change="calcToAmount()"
                                         min="0.000001" step="any" autocomplete="off"
                                         class="w-full border-2 border-blue-300 rounded-lg px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                                        placeholder="Enter rate, e.g. 2540">
-                                    <p class="text-xs text-gray-400 mt-0.5">Type to override</p>
+                                        placeholder="Enter rate, e.g. 2600">
+                                    <p class="text-xs text-gray-400 mt-0.5">Rate is stored as TZS per 1 USD</p>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-gray-600 mb-1">
@@ -117,7 +121,7 @@
                             <div x-show="amount && toAmount" class="text-xs text-blue-700 bg-blue-100 rounded-lg px-3 py-2 font-medium">
                                 <span x-text="fromCurrency"></span> <span class="font-mono font-bold" x-text="Number(amount).toLocaleString('en',{minimumFractionDigits:2})"></span>
                                 → <span x-text="toCurrency"></span> <span class="font-mono font-bold" x-text="Number(toAmount).toLocaleString('en',{minimumFractionDigits:2})"></span>
-                                <span x-show="exchangeRate" class="ml-2 text-blue-500">(1 <span x-text="fromCurrency"></span> = <span x-text="Number(exchangeRate).toLocaleString('en',{minimumFractionDigits:4})"></span> <span x-text="toCurrency"></span>)</span>
+                                <span x-show="exchangeRate" class="ml-2 text-blue-500">(1 USD = <span x-text="Number(exchangeRate).toLocaleString('en',{minimumFractionDigits:4})"></span> TZS)</span>
                             </div>
                         </div>
 
@@ -143,6 +147,59 @@
                             class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed">
                             Confirm Transfer
                         </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- External Top-Up Modal --}}
+        <div x-show="topUpOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div class="absolute inset-0 bg-black/40" @click="topUpOpen = false"></div>
+            <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6" @click.stop>
+                <div class="flex items-center justify-between mb-5">
+                    <h2 class="text-lg font-bold text-gray-900">Account Top-Up</h2>
+                    <button @click="topUpOpen = false" class="text-gray-400 hover:text-gray-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <form method="POST" action="{{ route('admin.accounting.bank-accounts.top-up') }}">
+                    @csrf
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Account <span class="text-red-500">*</span></label>
+                            <select name="bank_account_id" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                                <option value="">— Select account —</option>
+                                @foreach($accounts as $ba)
+                                    <option value="{{ $ba->id }}">{{ $ba->name }} ({{ $ba->currency }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Amount <span class="text-red-500">*</span></label>
+                            <input type="number" name="amount" min="0.01" step="0.01" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500" placeholder="0.00">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Source / Funding Type</label>
+                            <input type="text" name="source" maxlength="255" placeholder="e.g. Loan, stakeholder support, cash injection" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Date <span class="text-red-500">*</span></label>
+                            <input type="date" name="topup_date" required value="{{ date('Y-m-d') }}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                            <input type="text" name="description" maxlength="255" placeholder="Notes for this top-up" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                        </div>
+                    </div>
+
+                    <div class="mt-6 flex justify-end gap-3">
+                        <button type="button" @click="topUpOpen = false" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+                        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700">Deposit to Account</button>
                     </div>
                 </form>
             </div>
@@ -212,6 +269,7 @@ window.transferModal = function () {
 
     return {
         transferOpen: false,
+        topUpOpen: false,
         fromId: '',
         toId: '',
         fromCurrency: '',
@@ -235,13 +293,26 @@ window.transferModal = function () {
 
         calcToAmount() {
             if (this.isFx && this.exchangeRate && this.amount) {
-                this.toAmount = (parseFloat(this.amount) * parseFloat(this.exchangeRate)).toFixed(2);
+                const rate = parseFloat(this.exchangeRate);
+                if (this.fromCurrency === 'TZS' && this.toCurrency !== 'TZS') {
+                    this.toAmount = (parseFloat(this.amount) / rate).toFixed(2);
+                } else if (this.fromCurrency !== 'TZS' && this.toCurrency === 'TZS') {
+                    this.toAmount = (parseFloat(this.amount) * rate).toFixed(2);
+                } else {
+                    this.toAmount = parseFloat(this.amount).toFixed(2);
+                }
             }
         },
 
         calcRateFromToAmount() {
             if (this.isFx && this.toAmount && this.amount && parseFloat(this.amount) > 0) {
-                this.exchangeRate = (parseFloat(this.toAmount) / parseFloat(this.amount)).toFixed(6);
+                const sourceAmount = parseFloat(this.amount);
+                const targetAmount = parseFloat(this.toAmount);
+                if (this.fromCurrency === 'TZS' && this.toCurrency !== 'TZS') {
+                    this.exchangeRate = (sourceAmount / targetAmount).toFixed(6);
+                } else if (this.fromCurrency !== 'TZS' && this.toCurrency === 'TZS') {
+                    this.exchangeRate = (targetAmount / sourceAmount).toFixed(6);
+                }
             }
         },
 
@@ -255,8 +326,17 @@ window.transferModal = function () {
                 .then(r => r.json())
                 .then(data => {
                     if (data.result === 'success' && data.rates && data.rates[to]) {
-                        this.exchangeRate = data.rates[to].toFixed(6);
-                        this.rateSource   = `Live rate: 1 ${from} = ${Number(this.exchangeRate).toLocaleString('en', {minimumFractionDigits:4})} ${to} (open.er-api.com · ${data.time_last_update_utc ?? 'now'})`;
+                        const liveRate = Number(data.rates[to]);
+                        if (from === 'TZS' && to !== 'TZS') {
+                            this.exchangeRate = (1 / liveRate).toFixed(6);
+                            this.rateSource   = `Live rate: 1 USD = ${Number(this.exchangeRate).toLocaleString('en', {minimumFractionDigits:4})} TZS (open.er-api.com · ${data.time_last_update_utc ?? 'now'})`;
+                        } else if (from !== 'TZS' && to === 'TZS') {
+                            this.exchangeRate = liveRate.toFixed(6);
+                            this.rateSource   = `Live rate: 1 USD = ${Number(this.exchangeRate).toLocaleString('en', {minimumFractionDigits:4})} TZS (open.er-api.com · ${data.time_last_update_utc ?? 'now'})`;
+                        } else {
+                            this.exchangeRate = liveRate.toFixed(6);
+                            this.rateSource   = `Live rate: 1 USD = ${Number(this.exchangeRate).toLocaleString('en', {minimumFractionDigits:4})} TZS (open.er-api.com · ${data.time_last_update_utc ?? 'now'})`;
+                        }
                         this.calcToAmount();
                     } else {
                         this.rateSource = 'Could not fetch live rate. Enter manually.';
