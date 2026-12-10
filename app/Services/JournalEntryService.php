@@ -197,6 +197,35 @@ class JournalEntryService
     }
 
     /**
+     * Currency change on a posted invoice: reverse the original entry using the
+     * invoice's CURRENT (old) currency/rate. Call before mutating the invoice.
+     */
+    public function reverseInvoiceForRestatement(Invoice $invoice): ?JournalEntry
+    {
+        return $this->createAndPost(
+            "Invoice {$invoice->invoice_number} currency change — reversal of {$invoice->currency} posting",
+            'invoice',
+            $invoice->id,
+            $this->buildInvoiceJeLines($invoice, true),
+            now()->toDateString(),
+            auth()->id()
+        );
+    }
+
+    /** Re-post the invoice in its new currency/rate after a currency change. */
+    public function repostInvoiceAfterRestatement(Invoice $invoice): ?JournalEntry
+    {
+        return $this->createAndPost(
+            "Invoice {$invoice->invoice_number} reposted in {$invoice->currency}",
+            'invoice',
+            $invoice->id,
+            $this->buildInvoiceJeLines($invoice, false),
+            now()->toDateString(),
+            auth()->id()
+        );
+    }
+
+    /**
      * When a sent invoice is voided — reverses the sent JE:
      *   DR 4100/4110/4120 Revenue     (reverse)
      *   DR 2120 VAT Payable           (reverse)
@@ -219,6 +248,54 @@ class JournalEntryService
     // ─── PAYMENT — Cash Receipt ───────────────────────────────────────
 
     /**
+     * Ledger lines for a customer payment (or its reversal), all in TZS.
+     * AR is cleared at the invoice's booked rate; when the customer paid in another
+     * currency the difference between the TZS received and the AR cleared is booked
+     * to FX Gain (4200) / FX Loss (5340).
+     */
+    private function paymentLines(InvoicePayment $payment, Account $bankCoa, BankAccount $bankAccount, bool $reverse): array
+    {
+        $invoice  = $payment->invoice;
+        $rate     = $invoice ? (float) ($invoice->exchange_rate_to_tzs ?? 1.0) : 1.0;
+        $arTzs    = round((float) $payment->amount * $rate, 2);
+        $bankTzs  = $payment->amount_tzs !== null ? round((float) $payment->amount_tzs, 2) : $arTzs;
+        $fx       = round($bankTzs - $arTzs, 2);
+        $number   = $invoice->invoice_number ?? $payment->invoice_id;
+
+        $note = ($invoice && $invoice->currency !== 'TZS') ? " [{$invoice->currency} @ {$rate}]" : '';
+        if ($payment->isCrossCurrency()) {
+            $note .= sprintf(' [received %s %s @ %s]', $payment->payment_currency,
+                number_format((float) $payment->amount_received, 2), number_format((float) $payment->payment_exchange_rate, 4));
+        }
+
+        $bankLine = ['account_code' => $bankCoa->code, 'description' => ($reverse ? 'Payment reversed — ' . $number : 'Receipt — ' . ($payment->receipt_number ?? '')) . $note];
+        if ($bankAccount->currency && $bankAccount->currency !== 'TZS') {
+            $bankLine['currency']       = $bankAccount->currency;
+            $bankLine['foreign_amount'] = $payment->bank_amount;
+        }
+
+        $arLine = ['account_code' => '1140', 'description' => ($reverse ? 'AR reinstated — reversal of ' . ($payment->receipt_number ?? 'payment #' . $payment->id) : 'AR settled — ' . $number) . $note];
+
+        $lines = [
+            $bankLine + ($reverse ? ['debit' => 0, 'credit' => $bankTzs] : ['debit' => $bankTzs, 'credit' => 0]),
+            $arLine   + ($reverse ? ['debit' => $arTzs, 'credit' => 0]   : ['debit' => 0, 'credit' => $arTzs]),
+        ];
+
+        if ($fx != 0.0) {
+            $gain = $fx > 0;
+            $lines[] = [
+                'account_code' => $gain ? '4200' : '5340',
+                'description'  => ($gain ? 'FX gain' : 'FX loss') . ($reverse ? ' reversed — ' : ' — ') . $number,
+                // gain is a credit on receipt; a reversal flips every side
+                'debit'  => ($gain xor $reverse) ? 0 : abs($fx),
+                'credit' => ($gain xor $reverse) ? abs($fx) : 0,
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
      * When a payment is recorded against an invoice:
      *   DR bank_account COA account  (amount)
      *   CR 1140 Accounts Receivable  (amount)
@@ -234,21 +311,10 @@ class JournalEntryService
         $ar = $this->account('1140');
         if (!$ar) return null;
 
-        // Amount in TZS (functional currency) — convert if invoice is USD
-        $invoice      = $payment->invoice;
-        $rate         = $invoice ? (float) ($invoice->exchange_rate_to_tzs ?? 1.0) : 1.0;
-        $amountInTzs  = round((float) $payment->amount * $rate, 2);
-        $currencyNote = ($invoice && $invoice->currency !== 'TZS')
-            ? " [{$invoice->currency} @ {$rate}]"
-            : '';
-
-        $lines = [
-            ['account_code' => $bankCoa->code, 'debit' => $amountInTzs, 'credit' => 0,              'description' => 'Receipt — ' . ($payment->receipt_number ?? '') . $currencyNote],
-            ['account_code' => '1140',          'debit' => 0,            'credit' => $amountInTzs,   'description' => 'AR settled — ' . ($invoice->invoice_number ?? $payment->invoice_id) . $currencyNote],
-        ];
+        $lines = $this->paymentLines($payment, $bankCoa, $bankAccount, false);
 
         $je = $this->createAndPost(
-            "Payment received on invoice " . ($invoice->invoice_number ?? $payment->invoice_id),
+            "Payment received on invoice " . ($payment->invoice->invoice_number ?? $payment->invoice_id),
             'payment',
             $payment->id,
             $lines,
@@ -282,20 +348,10 @@ class JournalEntryService
         $ar = $this->account('1140');
         if (!$ar) return null;
 
-        $invoice      = $payment->invoice;
-        $rate         = $invoice ? (float) ($invoice->exchange_rate_to_tzs ?? 1.0) : 1.0;
-        $amountInTzs  = round((float) $payment->amount * $rate, 2);
-        $currencyNote = ($invoice && $invoice->currency !== 'TZS')
-            ? " [{$invoice->currency} @ {$rate}]"
-            : '';
-
-        $lines = [
-            ['account_code' => '1140',          'debit' => $amountInTzs, 'credit' => 0,            'description' => 'AR reinstated — reversal of ' . ($payment->receipt_number ?? 'payment #' . $payment->id) . $currencyNote],
-            ['account_code' => $bankCoa->code,  'debit' => 0,            'credit' => $amountInTzs, 'description' => 'Payment reversed — ' . ($invoice->invoice_number ?? $payment->invoice_id) . $currencyNote],
-        ];
+        $lines = $this->paymentLines($payment, $bankCoa, $bankAccount, true);
 
         $je = $this->createAndPost(
-            "Reversal of payment on invoice " . ($invoice->invoice_number ?? $payment->invoice_id),
+            "Reversal of payment on invoice " . ($payment->invoice->invoice_number ?? $payment->invoice_id),
             'payment_reversal',
             $payment->id,
             $lines,

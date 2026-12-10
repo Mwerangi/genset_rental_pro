@@ -44,7 +44,7 @@ class BankAccount extends Model
     {
         $moneyIn = (float) $this->invoicePayments()
             ->where('is_reversed', false)
-            ->sum('amount');
+            ->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(amount_received, amount)'));
 
         $moneyOut = (float) $this->supplierPayments()->sum('amount');
 

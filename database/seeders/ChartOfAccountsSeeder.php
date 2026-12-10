@@ -48,6 +48,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '4100', 'name' => 'Rental Income (Genset)',         'type' => 'revenue',   'sub_type' => 'operating',      'normal_balance' => 'credit', 'is_system' => true,  'parent_code' => '4000'],
             ['code' => '4110', 'name' => 'Delivery Income',               'type' => 'revenue',   'sub_type' => 'operating',      'normal_balance' => 'credit', 'is_system' => false, 'parent_code' => '4000'],
             ['code' => '4120', 'name' => 'Other Income',                  'type' => 'revenue',   'sub_type' => 'other',          'normal_balance' => 'credit', 'is_system' => false, 'parent_code' => '4000'],
+            ['code' => '4200', 'name' => 'Foreign Exchange Gain',         'type' => 'revenue',   'sub_type' => 'other',          'normal_balance' => 'credit', 'is_system' => true,  'parent_code' => '4000'],
 
             // ── EXPENSES ──────────────────────────────────────────────
             ['code' => '5000', 'name' => 'Expenses',                      'type' => 'expense',   'sub_type' => null,             'normal_balance' => 'debit',  'is_system' => true,  'parent_code' => null],
@@ -66,6 +67,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '5310', 'name' => 'Bank Charges',                  'type' => 'expense',   'sub_type' => 'financial',      'normal_balance' => 'debit',  'is_system' => false, 'parent_code' => '5300'],
             ['code' => '5320', 'name' => 'Bad Debt Write-off',            'type' => 'expense',   'sub_type' => 'financial',      'normal_balance' => 'debit',  'is_system' => true,  'parent_code' => '5300'],
             ['code' => '5330', 'name' => 'Discounts Allowed',             'type' => 'expense',   'sub_type' => 'financial',      'normal_balance' => 'debit',  'is_system' => false, 'parent_code' => '5300'],
+            ['code' => '5340', 'name' => 'Foreign Exchange Loss',         'type' => 'expense',   'sub_type' => 'financial',      'normal_balance' => 'debit',  'is_system' => true,  'parent_code' => '5300'],
         ];
 
         $codeToId = [];

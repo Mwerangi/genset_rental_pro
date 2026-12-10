@@ -70,6 +70,20 @@
                     <button onclick="document.getElementById('void-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border border-gray-300 text-gray-600 hover:bg-gray-50">Void</button>
                     @endpermission
                 @endif
+                @php
+                    $hasActivePayments = $invoice->payments->where('is_reversed', false)->isNotEmpty();
+                    $canExtra = !$invoice->isProforma() && !in_array($invoice->status, ['draft','void','declined','written_off']);
+                @endphp
+                @if($invoice->isProforma() === false && !in_array($invoice->status, ['void','declined','written_off']))
+                    @permission('edit_invoices')
+                    <button onclick="document.getElementById('currency-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border border-blue-300 text-blue-700 hover:bg-blue-50" title="{{ $hasActivePayments ? 'Locked: payments exist' : 'Change invoice currency' }}">Change Currency</button>
+                    @endpermission
+                @endif
+                @if($canExtra)
+                    @permission('edit_invoices')
+                    <button onclick="document.getElementById('extra-charge-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border border-green-400 text-green-700 hover:bg-green-50">+ Extra Charge</button>
+                    @endpermission
+                @endif
                 <a href="{{ route('admin.invoices.preview', $invoice) }}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg text-sm font-semibold border border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     Preview PDF
@@ -309,7 +323,7 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 font-mono text-xs {{ $payment->is_reversed ? 'text-gray-400 line-through' : 'text-gray-500' }}">{{ $payment->reference ?: '—' }}</td>
-                                <td class="px-5 py-3 text-right font-semibold {{ $payment->is_reversed ? 'line-through text-gray-400' : 'text-gray-900' }}">{{ $invoice->currencySymbol() }} {{ number_format($payment->amount, 0) }}</td>
+                                <td class="px-5 py-3 text-right font-semibold {{ $payment->is_reversed ? 'line-through text-gray-400' : 'text-gray-900' }}">{{ $invoice->currencySymbol() }} {{ number_format($payment->amount, 0) }}@if($payment->isCrossCurrency())<span class="block text-xs font-normal text-gray-400">received {{ $payment->payment_currency }} {{ number_format($payment->amount_received, 2) }} @ {{ number_format($payment->payment_exchange_rate, 2) }}</span>@endif</td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
                                     @if(!$payment->is_reversed && !in_array($invoice->status, ['void','declined']))
                                         @permission('record_invoice_payment')
@@ -376,6 +390,46 @@
 
         <!-- RIGHT: Sidebar -->
         <div class="space-y-5">
+
+            @if($invoice->parentInvoice || $invoice->extraChargeInvoices->isNotEmpty())
+            <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b" style="background:#fafafa;">
+                    <h3 class="font-semibold text-gray-800 text-sm">Linked Invoices</h3>
+                </div>
+                <div class="p-5 space-y-2 text-sm">
+                    @if($invoice->parentInvoice)
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-500">Extra charge on</span>
+                            <a href="{{ route('admin.invoices.show', $invoice->parentInvoice) }}" class="font-mono font-semibold text-red-600 hover:underline">{{ $invoice->parentInvoice->invoice_number }}</a>
+                        </div>
+                    @endif
+                    @foreach($invoice->extraChargeInvoices as $extra)
+                        <div class="flex justify-between items-center gap-2">
+                            <a href="{{ route('admin.invoices.show', $extra) }}" class="font-mono font-semibold text-red-600 hover:underline">{{ $extra->invoice_number }}</a>
+                            <span class="text-gray-600">{{ $extra->formatAmount($extra->total_amount, 0) }}</span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold" style="{{ $extra->status_style }}">{{ $extra->status_label }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            @endif
+
+            @if($invoice->currencyChanges->isNotEmpty())
+            <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b" style="background:#fafafa;">
+                    <h3 class="font-semibold text-gray-800 text-sm">Currency History</h3>
+                </div>
+                <div class="p-5 space-y-3 text-xs text-gray-600">
+                    @foreach($invoice->currencyChanges as $chg)
+                        <div>
+                            <p class="font-semibold text-gray-800">{{ $chg->from_currency }} → {{ $chg->to_currency }} <span class="font-normal text-gray-400">· {{ $chg->created_at->format('d M Y H:i') }}</span></p>
+                            <p>{{ number_format($chg->old_total, 2) }} {{ $chg->from_currency }} → {{ number_format($chg->new_total, 2) }} {{ $chg->to_currency }}@if($chg->to_currency === 'USD' || $chg->from_currency === 'USD') (rate {{ number_format($chg->to_currency === 'USD' ? $chg->to_rate : $chg->from_rate, 2) }})@endif {{ $chg->converted_amounts ? '' : '— relabelled, numbers kept' }}</p>
+                            <p class="italic">{{ $chg->reason }} — {{ $chg->changedBy?->name }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            @endif
 
             <!-- Amount Summary -->
             <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
@@ -557,11 +611,27 @@
                         <input type="date" name="payment_date" value="{{ date('Y-m-d') }}" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Amount ({{ $invoice->currencySymbol() }}) <span style="color:#dc2626;">*</span></label>
-                        <input type="number" name="amount" step="0.01" min="0.01" max="{{ $invoice->balance_due }}" value="{{ $invoice->balance_due }}" required placeholder="0.00" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
-                        <p class="text-xs text-gray-400 mt-1">Balance due: {{ $invoice->formatAmount($invoice->balance_due, 0) }}</p>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Payment Currency <span style="color:#dc2626;">*</span></label>
+                        <select name="payment_currency" id="pay-currency" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                            <option value="TZS" {{ $invoice->currency === 'TZS' ? 'selected' : '' }}>TZS</option>
+                            <option value="USD" {{ $invoice->currency === 'USD' ? 'selected' : '' }}>USD</option>
+                        </select>
+                        <p class="text-xs text-gray-400 mt-1">The currency the customer actually paid in.</p>
                     </div>
                 </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Amount Received (<span id="pay-amount-cur">{{ $invoice->currencySymbol() }}</span>) <span style="color:#dc2626;">*</span></label>
+                        <input type="number" name="amount" id="pay-amount" step="0.01" min="0.01" value="{{ $invoice->balance_due }}" required placeholder="0.00" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                        <p class="text-xs text-gray-400 mt-1">Balance due: {{ $invoice->formatAmount($invoice->balance_due, 0) }}</p>
+                    </div>
+                    <div id="pay-rate-wrap" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Exchange Rate (TZS per 1 USD) <span style="color:#dc2626;">*</span></label>
+                        <input type="number" name="exchange_rate" id="pay-rate" step="0.0001" min="0.0001" value="{{ $invoice->currency === 'USD' ? (float) $invoice->exchange_rate_to_tzs : '' }}" placeholder="e.g. 2600" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                        <p class="text-xs text-gray-400 mt-1">Rate on the day the money was received.</p>
+                    </div>
+                </div>
+                <div id="pay-fx-preview" class="hidden rounded-lg px-4 py-3 text-sm" style="background:#eff6ff;color:#1e40af;"></div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Payment Method <span style="color:#dc2626;">*</span></label>
@@ -577,13 +647,13 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">
                             Received Into Account <span style="color:#dc2626;">*</span>
                         </label>
-                        <select name="bank_account_id" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                        <select name="bank_account_id" id="pay-bank" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
                             <option value="">— Select account —</option>
                             @foreach($bankAccounts as $ba)
-                                <option value="{{ $ba->id }}">{{ $ba->name }}{{ $ba->currency !== 'TZS' ? ' (' . $ba->currency . ')' : '' }}</option>
+                                <option value="{{ $ba->id }}" data-currency="{{ $ba->currency ?: 'TZS' }}">{{ $ba->name }}{{ $ba->currency !== 'TZS' ? ' (' . $ba->currency . ')' : '' }}</option>
                             @endforeach
                         </select>
-                        <p class="text-xs text-gray-400 mt-1">DR Bank / CR Accounts Receivable.</p>
+                        <p class="text-xs text-gray-400 mt-1">DR Bank / CR Accounts Receivable. Account currency must match the payment currency.</p>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
@@ -603,6 +673,120 @@
                 <div class="flex justify-end gap-3 pt-2">
                     <button type="button" onclick="document.getElementById('payment-modal').classList.add('hidden')" class="px-4 py-2 text-sm border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50">Cancel</button>
                     <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:#dc2626;">Record Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
+
+    <!-- Change Currency Modal -->
+    @if(!in_array($invoice->status, ['void','declined','written_off']) && !$invoice->isProforma())
+    <div id="currency-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.4);" onclick="if(event.target===this) this.classList.add('hidden')">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between px-6 py-5 border-b">
+                <h3 class="font-bold text-gray-900 text-lg">Change Invoice Currency</h3>
+                <button type="button" onclick="document.getElementById('currency-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            @if($hasActivePayments || (float) $invoice->amount_paid > 0)
+                <div class="p-6 text-sm text-gray-700 space-y-3">
+                    <p class="rounded-lg px-4 py-3" style="background:#fef2f2;color:#991b1b;">The currency cannot be changed because payments have been recorded on this invoice. Reverse the payment(s) first if the currency really must change.</p>
+                    <div class="flex justify-end"><button type="button" onclick="document.getElementById('currency-modal').classList.add('hidden')" class="px-4 py-2 text-sm border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50">Close</button></div>
+                </div>
+            @else
+            <form method="POST" action="{{ route('admin.invoices.change-currency', $invoice) }}" class="p-6 space-y-4">
+                @csrf
+                <p class="text-sm text-gray-500">Currently <strong>{{ $invoice->currency }}</strong>@if($invoice->currency === 'USD') @ {{ number_format($invoice->exchange_rate_to_tzs, 2) }} TZS @endif. @if($invoice->sent_at)The posted ledger entry will be reversed and re-posted in the new currency.@endif</p>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">New Currency <span style="color:#dc2626;">*</span></label>
+                        <select name="currency" id="chg-currency" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                            @foreach(['TZS','USD'] as $cur)
+                                @if($cur !== $invoice->currency)<option value="{{ $cur }}">{{ $cur }}</option>@endif
+                            @endforeach
+                        </select>
+                    </div>
+                    <div id="chg-rate-wrap">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Exchange Rate (TZS per 1 USD) <span style="color:#dc2626;">*</span></label>
+                        <input type="number" name="exchange_rate" id="chg-rate" step="0.0001" min="0.0001" value="{{ $invoice->currency === 'USD' ? (float) $invoice->exchange_rate_to_tzs : '' }}" placeholder="e.g. 2600" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Amounts</label>
+                    <select name="convert" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                        <option value="convert">Convert amounts at the rate (same value, new currency)</option>
+                        <option value="relabel">Keep the numbers as they are (only relabel the currency)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Reason <span style="color:#dc2626;">*</span></label>
+                    <textarea name="reason" rows="2" required maxlength="500" placeholder="Why is the currency being changed?" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="document.getElementById('currency-modal').classList.add('hidden')" class="px-4 py-2 text-sm border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:#2563eb;">Change Currency</button>
+                </div>
+            </form>
+            @endif
+        </div>
+    </div>
+    @endif
+
+    <!-- Extra Charge Modal -->
+    @if($canExtra)
+    <div id="extra-charge-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.4);" onclick="if(event.target===this) this.classList.add('hidden')">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between px-6 py-5 border-b">
+                <h3 class="font-bold text-gray-900 text-lg">Add Extra Charge</h3>
+                <button type="button" onclick="document.getElementById('extra-charge-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form method="POST" action="{{ route('admin.invoices.extra-charge', $invoice) }}" class="p-6 space-y-4">
+                @csrf
+                <p class="text-sm text-gray-500">Creates a separate draft invoice in {{ $invoice->currency }} linked to {{ $invoice->invoice_number }}. This invoice and its payments are not changed.</p>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Charge Type <span style="color:#dc2626;">*</span></label>
+                        <select name="item_type" id="xc-type" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                            <option value="extra_days">Extra Days (Overstay)</option>
+                            <option value="damage">Damage Charge</option>
+                            <option value="penalty">Penalty / Late Fee</option>
+                            <option value="fuel">Fuel</option>
+                            <option value="delivery">Delivery / Transport</option>
+                            <option value="maintenance">Maintenance</option>
+                            <option value="genset_rental">Genset Rental</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                        <input type="date" name="due_date" value="{{ now()->addDays(7)->toDateString() }}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Description <span style="color:#dc2626;">*</span></label>
+                    <input type="text" name="description" required maxlength="500" value="Overstay charge — {{ $invoice->invoice_number }}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                </div>
+                <div class="grid grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Quantity <span style="color:#dc2626;">*</span></label>
+                        <input type="number" name="quantity" step="0.01" min="0.01" value="1" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Days</label>
+                        <input type="number" name="duration_days" min="1" placeholder="e.g. 3" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Unit Price ({{ $invoice->currencySymbol() }}) <span style="color:#dc2626;">*</span></label>
+                        <input type="number" name="unit_price" step="0.01" min="0.01" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                </div>
+                <p class="text-xs text-gray-400">For overstay: quantity × days × daily rate. VAT follows this invoice ({{ $invoice->is_zero_rated ? 'zero-rated' : $invoice->vat_rate . '%' }}).</p>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="document.getElementById('extra-charge-modal').classList.add('hidden')" class="px-4 py-2 text-sm border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:#16a34a;">Create Extra-Charge Invoice</button>
                 </div>
             </form>
         </div>
@@ -941,6 +1125,41 @@
         document.getElementById('edit-credit-hint').classList.toggle('hidden', sel.value !== 'credit');
         calcEditSubtotal();
     }
+
+    (function () {
+        var invCur = @json($invoice->currency);
+        var cur = document.getElementById('pay-currency');
+        if (cur) {
+            var bank = document.getElementById('pay-bank'), amt = document.getElementById('pay-amount'),
+                rate = document.getElementById('pay-rate'), wrap = document.getElementById('pay-rate-wrap'),
+                prev = document.getElementById('pay-fx-preview'), label = document.getElementById('pay-amount-cur');
+            function refresh() {
+                var cross = cur.value !== invCur;
+                wrap.classList.toggle('hidden', !cross);
+                rate.required = cross;
+                label.textContent = cur.value;
+                var r = parseFloat(rate.value), a = parseFloat(amt.value);
+                if (cross && r > 0 && a > 0) {
+                    var tzs = cur.value === 'TZS' ? a : a * r;
+                    var applied = invCur === 'TZS' ? tzs : tzs / r;
+                    prev.textContent = 'This settles ' + invCur + ' ' + applied.toLocaleString(undefined, {maximumFractionDigits: 2}) + ' of the invoice (' + cur.value + ' ' + a.toLocaleString() + (cur.value === 'USD' ? ' × ' + r : ' ÷ ' + r) + ').';
+                    prev.classList.remove('hidden');
+                } else { prev.classList.add('hidden'); }
+            }
+            bank.addEventListener('change', function () {
+                var c = bank.selectedOptions[0] && bank.selectedOptions[0].dataset.currency;
+                if (c) { cur.value = c; refresh(); }
+            });
+            [cur, rate, amt].forEach(function (el) { el.addEventListener('input', refresh); el.addEventListener('change', refresh); });
+            refresh();
+        }
+        var chg = document.getElementById('chg-currency');
+        if (chg) {
+            var cw = document.getElementById('chg-rate-wrap'), cr = document.getElementById('chg-rate');
+            function chgRefresh() { var usd = chg.value === 'USD'; cw.classList.toggle('hidden', !usd); cr.required = usd; }
+            chg.addEventListener('change', chgRefresh); chgRefresh();
+        }
+    })();
 
     function openReverseModal(paymentId) {
         var url = '{{ url('admin/invoices/' . $invoice->id . '/payments') }}/' + paymentId + '/reverse';

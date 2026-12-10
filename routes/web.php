@@ -157,6 +157,8 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
             Route::delete('/invoices/{invoice}/items/{item}', [InvoiceController::class, 'deleteItem'])->name('invoices.items.delete');
             Route::patch('/invoices/{invoice}/discount', [InvoiceController::class, 'updateDiscount'])->name('invoices.discount.update');
             Route::patch('/invoices/{invoice}/zero-rated', [InvoiceController::class, 'toggleZeroRated'])->name('invoices.zero-rated.toggle');
+            Route::post('/invoices/{invoice}/change-currency', [InvoiceController::class, 'changeCurrency'])->name('invoices.change-currency');
+            Route::post('/invoices/{invoice}/extra-charge', [InvoiceController::class, 'storeExtraCharge'])->name('invoices.extra-charge');
         });
         Route::middleware('permission:send_invoices')->group(function () {
             Route::post('/invoices/{invoice}/mark-sent', [InvoiceController::class, 'markSent'])->name('invoices.mark-sent');

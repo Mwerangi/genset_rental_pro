@@ -513,7 +513,7 @@ class BankStatementController extends Controller
                 $query->whereBetween('payment_date', [
                     $date->copy()->subDays(7)->toDateString(),
                     $date->copy()->addDays(7)->toDateString(),
-                ])->whereBetween('amount', [$amount - $tolerance, $amount + $tolerance]);
+                ])->whereRaw('COALESCE(amount_received, amount) BETWEEN ? AND ?', [$amount - $tolerance, $amount + $tolerance]);
             }
 
             $matches = $query
@@ -907,7 +907,7 @@ class BankStatementController extends Controller
                 'date'        => $p->payment_date?->format('d M Y'),
                 'description' => trim(($p->invoice?->client?->display_name ?? '') . ' · ' . ($p->invoice?->invoice_number ?? '')),
                 'category'    => 'Customer payment',
-                'outstanding' => round((float) $p->amount, 2),
+                'outstanding' => round($p->bank_amount, 2),
                 'fixed'       => true,
             ]))->values()]);
         }
@@ -1029,14 +1029,14 @@ class BankStatementController extends Controller
                     if (! $p || $p->is_reversed) throw new \RuntimeException('Customer payment not found or reversed.');
                     if ($p->bank_account_id !== $bankStatement->bank_account_id) throw new \RuntimeException('A selected payment belongs to a different bank account.');
                     if ($taken->contains($p->id)) throw new \RuntimeException(($p->receipt_number ?: "PAY-{$p->id}") . ' is already reconciled.');
-                    $sum += (float) $p->amount;
+                    $sum += $p->bank_amount;
                 }
                 if (abs($sum - $total) > 0.01) {
                     throw new \RuntimeException(sprintf('The selected payments (%s) must add up to the bank credit (%s).', number_format($sum, 2), number_format($total, 2)));
                 }
 
                 foreach ($payments as $p) {
-                    $transaction->allocations()->create(['invoice_payment_id' => $p->id, 'amount' => $p->amount]);
+                    $transaction->allocations()->create(['invoice_payment_id' => $p->id, 'amount' => $p->bank_amount]);
                 }
                 foreach ($deposits as $d) {
                     $transaction->allocations()->create(['customer_deposit_id' => $d->id, 'amount' => $d->amount]);

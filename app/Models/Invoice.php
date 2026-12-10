@@ -12,6 +12,7 @@ class Invoice extends Model
         'invoice_number',
         'invoice_type',
         'converted_from_id',
+        'parent_invoice_id',
         'booking_id',
         'client_id',
         'quotation_id',
@@ -121,6 +122,21 @@ class Invoice extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InvoiceItem::class);
+    }
+
+    public function parentInvoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class, 'parent_invoice_id');
+    }
+
+    public function extraChargeInvoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'parent_invoice_id');
+    }
+
+    public function currencyChanges(): HasMany
+    {
+        return $this->hasMany(InvoiceCurrencyChange::class)->latest();
     }
 
     public function payments(): HasMany

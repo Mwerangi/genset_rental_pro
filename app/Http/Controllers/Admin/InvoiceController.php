@@ -122,7 +122,7 @@ class InvoiceController extends Controller
         if (!PermissionService::can($user, 'view_all_invoices') && $invoice->created_by !== $user->id) {
             abort(403, 'You do not have permission to view this invoice.');
         }
-        $invoice->load(['client', 'booking.genset', 'booking.gensets', 'quotation', 'items', 'payments.recordedBy', 'createdBy']);
+        $invoice->load(['client', 'booking.genset', 'booking.gensets', 'quotation', 'items', 'payments.recordedBy', 'createdBy', 'parentInvoice', 'extraChargeInvoices', 'currencyChanges.changedBy']);
 
         $bankAccounts = \App\Models\BankAccount::where('is_active', true)
             ->orderBy('name')
@@ -229,26 +229,54 @@ class InvoiceController extends Controller
         }
 
         $validated = $request->validate([
-            'payment_date'    => 'required|date',
-            'amount'          => 'required|numeric|min:0.01',
-            'payment_method'  => 'required|in:cash,mpesa,bank_transfer,cheque,other',
-            'reference'       => 'nullable|string|max:255',
-            'notes'           => 'nullable|string|max:500',
-            'bank_account_id' => 'required|exists:bank_accounts,id',
-            'receipt_number'  => 'nullable|string|max:100',
+            'payment_date'     => 'required|date',
+            'amount'           => 'required|numeric|min:0.01',
+            'payment_currency' => 'nullable|in:TZS,USD',
+            'exchange_rate'    => 'nullable|numeric|min:0.0001',
+            'payment_method'   => 'required|in:cash,mpesa,bank_transfer,cheque,other',
+            'reference'        => 'nullable|string|max:255',
+            'notes'            => 'nullable|string|max:500',
+            'bank_account_id'  => 'required|exists:bank_accounts,id',
+            'receipt_number'   => 'nullable|string|max:100',
         ]);
+
+        $bank        = \App\Models\BankAccount::findOrFail($validated['bank_account_id']);
+        $payCurrency = $validated['payment_currency'] ?? $invoice->currency;
+        $bankCurrency = $bank->currency ?: 'TZS';
+        if ($payCurrency !== $bankCurrency) {
+            return back()->withInput()->with('error', "The selected bank account holds {$bankCurrency}; a {$payCurrency} payment must be received into a {$payCurrency} account.");
+        }
+
+        $received      = (float) $validated['amount'];
+        $applied       = $received;           // in the invoice currency
+        $crossCurrency = [];
+        if ($payCurrency !== $invoice->currency) {
+            $rate = (float) ($validated['exchange_rate'] ?? 0);
+            if ($rate <= 0) {
+                return back()->withInput()->with('error', 'Enter the exchange rate (TZS per 1 USD) used for this payment.');
+            }
+            $receivedTzs = $payCurrency === 'TZS' ? $received : round($received * $rate, 2);
+            $applied     = $invoice->currency === 'TZS' ? $receivedTzs : round($receivedTzs / $rate, 2);
+            $crossCurrency = [
+                'payment_currency'      => $payCurrency,
+                'amount_received'       => $received,
+                'payment_exchange_rate' => $rate,
+                'amount_tzs'            => $receivedTzs,
+            ];
+        }
+        $validated['amount'] = $applied;
 
         $payment = InvoicePayment::create([
             'invoice_id'      => $invoice->id,
             'payment_date'    => $validated['payment_date'],
-            'amount'          => $validated['amount'],
+            'amount'          => $applied,
             'payment_method'  => $validated['payment_method'],
             'reference'       => $validated['reference'] ?? null,
             'notes'           => $validated['notes'] ?? null,
             'recorded_by'     => auth()->id(),
             'bank_account_id' => $validated['bank_account_id'] ?? null,
             'receipt_number'  => $validated['receipt_number'] ?? null,
-        ]);
+        ] + $crossCurrency);
 
         // If the invoice was never formally sent (no sent_at), auto-post
         // the AR / Revenue / VAT journal entry now before recording the payment.
@@ -272,6 +300,9 @@ class InvoiceController extends Controller
         $msg = $invoice->status === 'paid'
             ? 'Payment recorded — invoice is now FULLY PAID!'
             : 'Payment of ' . $sym . ' ' . number_format($validated['amount'], 0) . ' recorded. Balance: ' . $sym . ' ' . number_format($invoice->balance_due, 0);
+        if ($crossCurrency) {
+            $msg .= sprintf(' (received %s %s @ %s TZS)', $payCurrency, number_format($received, 2), number_format($crossCurrency['payment_exchange_rate'], 2));
+        }
 
         UserActivityLog::record(
             auth()->id(), 'payment_recorded',
@@ -282,6 +313,171 @@ class InvoiceController extends Controller
         return redirect()
             ->route('admin.invoices.show', $invoice)
             ->with('success', $msg);
+    }
+
+    /**
+     * Change an invoice's currency. Blocked once any payment, credit note or
+     * debit note exists. A posted invoice's ledger entry is reversed and re-posted.
+     */
+    public function changeCurrency(Request $request, Invoice $invoice)
+    {
+        $validated = $request->validate([
+            'currency'      => 'required|in:TZS,USD',
+            'exchange_rate' => 'nullable|numeric|min:0.0001',
+            'convert'       => 'required|in:convert,relabel',
+            'reason'        => 'required|string|max:500',
+        ]);
+
+        if (in_array($invoice->status, ['void', 'declined', 'written_off'])) {
+            return back()->with('error', 'The currency of a ' . $invoice->status . ' invoice cannot be changed.');
+        }
+        if ($validated['currency'] === $invoice->currency) {
+            return back()->with('error', 'The invoice is already in ' . $invoice->currency . '.');
+        }
+        if ($invoice->payments()->where('is_reversed', false)->exists() || (float) $invoice->amount_paid > 0) {
+            return back()->with('error', 'Currency cannot be changed once a payment has been recorded. Reverse the payment(s) first.');
+        }
+        if (\App\Models\CreditNote::where('invoice_id', $invoice->id)->where('status', '!=', 'voided')->exists()
+            || \App\Models\DebitNote::where('invoice_id', $invoice->id)->where('status', '!=', 'voided')->exists()) {
+            return back()->with('error', 'Currency cannot be changed while credit/debit notes exist against this invoice.');
+        }
+
+        $newCurrency = $validated['currency'];
+        $newRate     = $newCurrency === 'TZS' ? 1.0 : (float) ($validated['exchange_rate'] ?? 0);
+        if ($newRate <= 0) {
+            return back()->withInput()->with('error', 'Enter the exchange rate (TZS per 1 USD).');
+        }
+
+        $oldCurrency = $invoice->currency;
+        $oldRate     = (float) ($invoice->exchange_rate_to_tzs ?: 1);
+        $oldTotal    = (float) $invoice->total_amount;
+        $convert     = $validated['convert'] === 'convert';
+        $factor      = $convert ? $oldRate / $newRate : 1.0;
+        $posted      = (bool) $invoice->sent_at;
+        $service     = app(JournalEntryService::class);
+
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($invoice, $validated, $newCurrency, $newRate, $oldCurrency, $oldRate, $oldTotal, $convert, $factor, $posted, $service) {
+                if ($posted && !$service->reverseInvoiceForRestatement($invoice)) {
+                    throw new \RuntimeException('Could not reverse the original ledger entry (check the accounting period is open).');
+                }
+
+                if ($convert) {
+                    foreach ($invoice->items as $item) {
+                        $item->update([
+                            'unit_price' => round((float) $item->unit_price * $factor, 2),
+                            'subtotal'   => round((float) $item->subtotal * $factor, 2),
+                        ]);
+                    }
+                    if ((float) $invoice->discount_amount > 0) {
+                        $invoice->discount_amount = round((float) $invoice->discount_amount * $factor, 2);
+                    }
+                }
+
+                $invoice->currency             = $newCurrency;
+                $invoice->exchange_rate_to_tzs = $newRate;
+                $invoice->save();
+                $invoice->recalculateTotals();
+                $invoice->refresh();
+
+                if ($posted && !$service->repostInvoiceAfterRestatement($invoice)) {
+                    throw new \RuntimeException('Could not post the invoice in the new currency (check the accounting period is open).');
+                }
+
+                \App\Models\InvoiceCurrencyChange::create([
+                    'invoice_id'        => $invoice->id,
+                    'from_currency'     => $oldCurrency,
+                    'to_currency'       => $newCurrency,
+                    'from_rate'         => $oldRate,
+                    'to_rate'           => $newRate,
+                    'converted_amounts' => $convert,
+                    'old_total'         => $oldTotal,
+                    'new_total'         => $invoice->total_amount,
+                    'reason'            => $validated['reason'],
+                    'changed_by'        => auth()->id(),
+                ]);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        UserActivityLog::record(
+            auth()->id(), 'currency_changed',
+            "Changed invoice {$invoice->invoice_number} currency {$oldCurrency} → {$newCurrency}: " . $validated['reason'],
+            Invoice::class, $invoice->id
+        );
+
+        return back()->with('success', "Invoice currency changed from {$oldCurrency} to {$newCurrency}. New total: " . $invoice->formatAmount((float) $invoice->total_amount));
+    }
+
+    /**
+     * Create a linked supplementary invoice for charges raised after the original
+     * invoice (e.g. overstay). The original invoice and its receipts stay untouched.
+     */
+    public function storeExtraCharge(Request $request, Invoice $invoice)
+    {
+        $root = $invoice->parent_invoice_id ? $invoice->parentInvoice : $invoice;
+
+        if ($root->isProforma() || in_array($root->status, ['void', 'declined', 'written_off', 'draft'])) {
+            return back()->with('error', 'Extra charges can only be added to an issued (sent or paid) invoice.');
+        }
+
+        $validated = $request->validate([
+            'item_type'     => 'required|in:genset_rental,delivery,fuel,maintenance,extra_days,damage,penalty,other',
+            'description'   => 'required|string|max:500',
+            'quantity'      => 'required|numeric|min:0.01',
+            'unit_price'    => 'required|numeric|min:0.01',
+            'duration_days' => 'nullable|integer|min:1',
+            'due_date'      => 'nullable|date',
+        ]);
+
+        $subtotal = round($validated['quantity'] * $validated['unit_price'], 2);
+        if (in_array($validated['item_type'], ['genset_rental', 'extra_days']) && !empty($validated['duration_days'])) {
+            $subtotal = round($subtotal * (int) $validated['duration_days'], 2);
+        }
+
+        $extra = \Illuminate\Support\Facades\DB::transaction(function () use ($root, $validated, $subtotal) {
+            $extra = Invoice::create([
+                'parent_invoice_id'    => $root->id,
+                'booking_id'           => $root->booking_id,
+                'client_id'            => $root->client_id,
+                'status'               => 'draft',
+                'issue_date'           => now()->toDateString(),
+                'due_date'             => $validated['due_date'] ?? now()->addDays(7)->toDateString(),
+                'subtotal'             => 0,
+                'is_zero_rated'        => $root->is_zero_rated,
+                'vat_rate'             => $root->vat_rate,
+                'vat_amount'           => 0,
+                'currency'             => $root->currency,
+                'exchange_rate_to_tzs' => $root->exchange_rate_to_tzs,
+                'total_amount'         => 0,
+                'amount_paid'          => 0,
+                'payment_terms'        => $root->payment_terms,
+                'notes'                => 'Additional charges on invoice ' . $root->invoice_number,
+                'created_by'           => auth()->id(),
+            ]);
+
+            $extra->items()->create([
+                'item_type'     => $validated['item_type'],
+                'description'   => $validated['description'],
+                'quantity'      => $validated['quantity'],
+                'unit_price'    => $validated['unit_price'],
+                'duration_days' => $validated['duration_days'] ?? null,
+                'subtotal'      => $subtotal,
+            ]);
+            $extra->recalculateTotals();
+
+            return $extra;
+        });
+
+        UserActivityLog::record(
+            auth()->id(), 'created',
+            "Created extra-charge invoice {$extra->invoice_number} linked to {$root->invoice_number}",
+            Invoice::class, $extra->id
+        );
+
+        return redirect()->route('admin.invoices.show', $extra)
+            ->with('success', "Extra-charge invoice {$extra->invoice_number} created (draft). Add more lines if needed, then mark it as sent.");
     }
 
     /**

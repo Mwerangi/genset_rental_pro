@@ -33,7 +33,7 @@ class BankReconciliationReportService
 
         foreach (InvoicePayment::where('bank_account_id', $bank->id)->where('is_reversed', false)->whereNotNull('journal_entry_id')
             ->whereDate('payment_date', '<=', $asOf)->whereNotIn('id', $matched(InvoicePayment::class))->get() as $p) {
-            $bookOnly->push(['kind' => 'Deposit in transit', 'date' => $p->payment_date, 'ref' => $p->receipt_number, 'desc' => 'Customer payment ' . $p->reference, 'amount' => (float) $p->amount]);
+            $bookOnly->push(['kind' => 'Deposit in transit', 'date' => $p->payment_date, 'ref' => $p->receipt_number, 'desc' => 'Customer payment ' . $p->reference, 'amount' => $p->bank_amount]);
         }
         $splitDeposits = BankTransactionAllocation::whereNotNull('customer_deposit_id')->pluck('customer_deposit_id')->all();
         foreach (CustomerDeposit::where('bank_account_id', $bank->id)->where('status', '!=', 'voided')->whereNotNull('journal_entry_id')
