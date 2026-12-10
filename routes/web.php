@@ -28,6 +28,7 @@ use App\Http\Controllers\Admin\CreditNoteController;
 use App\Http\Controllers\Admin\TaxReportController;
 use App\Http\Controllers\Admin\BudgetController;
 use App\Http\Controllers\Admin\AnnualReportController;
+use App\Http\Controllers\Admin\ListingReportController;
 use App\Http\Controllers\Admin\EquityController;
 use App\Http\Controllers\Admin\FiscalPeriodController;
 use App\Http\Controllers\Admin\FixedAssetController;
@@ -601,6 +602,9 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         Route::get('/accounting/reports/annual', [AnnualReportController::class, 'index'])->name('accounting.reports.annual');
         Route::get('/accounting/reports/annual/pdf', [AnnualReportController::class, 'pdf'])->name('accounting.reports.annual.pdf');
         Route::get('/accounting/reports/annual/excel', [AnnualReportController::class, 'excel'])->name('accounting.reports.annual.excel');
+        Route::get('/accounting/reports/listing/{report}', [ListingReportController::class, 'show'])->name('accounting.reports.listing');
+        Route::get('/accounting/reports/listing/{report}/pdf', [ListingReportController::class, 'pdf'])->name('accounting.reports.listing.pdf');
+        Route::get('/accounting/reports/listing/{report}/excel', [ListingReportController::class, 'excel'])->name('accounting.reports.listing.excel');
         Route::get('/accounting/reports/cash-flow', [CashFlowController::class, 'index'])->name('accounting.reports.cash-flow');
         Route::get('/accounting/reports/cash-flow/export', [CashFlowController::class, 'export'])->name('accounting.reports.cash-flow.export');
         Route::get('/accounting/reports/aging', [ReportsController::class, 'aging'])->name('accounting.reports.aging');
