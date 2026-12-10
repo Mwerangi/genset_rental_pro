@@ -388,6 +388,7 @@
                             <p class="nav-section text-[10px] font-bold uppercase tracking-widest text-gray-400">Reports &amp; Setup</p>
                             <a href="{{ route('admin.accounting.tax-reports.vat') }}" class="{{ request()->routeIs('admin.accounting.tax-reports.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Tax Reports</a>
                             <a href="{{ route('admin.accounting.reports.bank-reconciliation') }}" class="{{ request()->routeIs('admin.accounting.reports.bank-reconciliation') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Bank Reconciliation</a>
+                            <a href="{{ route('admin.accounting.reports.annual') }}" class="{{ request()->routeIs('admin.accounting.reports.annual*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm font-semibold">Annual Financial Statements</a>
                             <a href="{{ route('admin.accounting.reports.cash-flow') }}" class="{{ request()->routeIs('admin.accounting.reports.cash-flow*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Cash Flow Statement</a>
                             <a href="{{ route('admin.accounting.reports.equity-statement') }}" class="{{ request()->routeIs('admin.accounting.reports.equity-statement*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Changes in Equity</a>
                             <a href="{{ route('admin.accounting.budgets.index') }}" class="{{ request()->routeIs('admin.accounting.budgets.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Budget vs Actual</a>
@@ -710,7 +711,7 @@
                     var a = e.target.closest('a[href]');
                     if (!a) return;
                     // Skip new-tab, anchor-only, javascript:, modifier keys
-                    if (a.target || a.href.startsWith('#') ||
+                    if (a.target || a.hasAttribute('data-no-loader') || a.href.startsWith('#') ||
                         a.href.startsWith('javascript') ||
                         e.ctrlKey || e.metaKey || e.shiftKey) return;
 
