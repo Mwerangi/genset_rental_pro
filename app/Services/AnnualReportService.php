@@ -39,7 +39,17 @@ class AnnualReportService
         ];
     }
 
-    private function incomeStatement(string $from, string $to): array
+    private function priorRange(string $from, string $to): array
+    {
+        return [Carbon::parse($from)->subYear()->toDateString(), Carbon::parse($to)->subYear()->toDateString()];
+    }
+
+    private function periodLabel(string $from, string $to): string
+    {
+        return Carbon::parse($from)->format('d M Y') . ' – ' . Carbon::parse($to)->format('d M Y');
+    }
+
+    private function incomeData(string $from, string $to): array
     {
         $base = DB::table('journal_entry_lines as l')
             ->join('journal_entries as je', 'je.id', '=', 'l.journal_entry_id')
@@ -51,31 +61,44 @@ class AnnualReportService
             ->groupBy('a.id', 'a.code', 'a.name')
             ->orderBy('a.code');
 
-        $revenue = (clone $base)->where('a.type', 'revenue')
-            ->selectRaw('a.code, a.name, SUM(l.credit) - SUM(l.debit) AS net')->get();
-        $expenses = (clone $base)->where('a.type', 'expense')
-            ->selectRaw('a.code, a.name, SUM(l.debit) - SUM(l.credit) AS net')->get();
+        $map = fn ($rows) => $rows->mapWithKeys(fn ($r) => [$r->code => ['name' => $r->name, 'net' => round((float) $r->net, 2)]])->all();
 
-        $rev = round($revenue->sum('net'), 2);
-        $exp = round($expenses->sum('net'), 2);
+        return [
+            'revenue' => $map((clone $base)->where('a.type', 'revenue')->selectRaw('a.code, a.name, SUM(l.credit) - SUM(l.debit) AS net')->get()),
+            'expenses' => $map((clone $base)->where('a.type', 'expense')->selectRaw('a.code, a.name, SUM(l.debit) - SUM(l.credit) AS net')->get()),
+        ];
+    }
+
+    private function incomeStatement(string $from, string $to): array
+    {
+        [$pf, $pt] = $this->priorRange($from, $to);
+        $cur = $this->incomeData($from, $to);
+        $prev = $this->incomeData($pf, $pt);
+
+        $sum = fn ($a) => round(array_sum(array_column($a, 'net')), 2);
+        $rev = $sum($cur['revenue']);
+        $exp = $sum($cur['expenses']);
         $net = round($rev - $exp, 2);
+        $prevRev = $sum($prev['revenue']);
+        $prevExp = $sum($prev['expenses']);
 
-        $rows = [['label' => 'Revenue', 'values' => [null], 'type' => 'section']];
-        foreach ($revenue as $r) {
-            $rows[] = ['label' => "{$r->code}  {$r->name}", 'values' => [(float) $r->net], 'type' => 'line'];
+        $rows = [];
+        foreach (['revenue' => 'Revenue', 'expenses' => 'Expenses'] as $k => $heading) {
+            $rows[] = ['label' => $heading, 'values' => [null, null], 'type' => 'section'];
+            $codes = collect(array_keys($cur[$k]))->merge(array_keys($prev[$k]))->unique()->sort()->values();
+            foreach ($codes as $code) {
+                $name = ($cur[$k][$code] ?? $prev[$k][$code])['name'];
+                $rows[] = ['label' => "{$code}  {$name}", 'values' => [$cur[$k][$code]['net'] ?? 0.0, $prev[$k][$code]['net'] ?? 0.0], 'type' => 'line'];
+            }
+            $rows[] = ['label' => 'Total ' . strtolower($heading), 'values' => $k === 'revenue' ? [$rev, $prevRev] : [$exp, $prevExp], 'type' => 'subtotal'];
         }
-        $rows[] = ['label' => 'Total revenue', 'values' => [$rev], 'type' => 'subtotal'];
-        $rows[] = ['label' => 'Expenses', 'values' => [null], 'type' => 'section'];
-        foreach ($expenses as $r) {
-            $rows[] = ['label' => "{$r->code}  {$r->name}", 'values' => [(float) $r->net], 'type' => 'line'];
-        }
-        $rows[] = ['label' => 'Total expenses', 'values' => [$exp], 'type' => 'subtotal'];
-        $rows[] = ['label' => 'Net profit / (loss)', 'values' => [$net], 'type' => 'total'];
+        $rows[] = ['label' => 'Net profit / (loss)', 'values' => [$net, round($prevRev - $prevExp, 2)], 'type' => 'total'];
 
         return [
             'key' => 'income', 'title' => 'Income Statement (Profit & Loss)',
-            'subtitle' => $this->range($from, $to),
-            'columns' => ['Amount (TZS)'], 'rows' => $rows, 'check' => null,
+            'subtitle' => $this->range($from, $to) . ' (compared with the same period one year earlier)',
+            'columns' => [$this->periodLabel($from, $to), $this->periodLabel($pf, $pt)],
+            'rows' => $rows, 'check' => null,
             'totals' => ['revenue' => $rev, 'expenses' => $exp, 'net' => $net],
         ];
     }
@@ -154,12 +177,11 @@ class AnnualReportService
         return $out;
     }
 
-    private function cashFlowStatement(string $from, string $to): array
+    private function cashFlowRows(array $cf): array
     {
-        $cf = $this->cashFlow->build($from, $to);
         $rows = [];
         $add = function ($label, $val = null, $type = 'line') use (&$rows) {
-            $rows[] = ['label' => $label, 'values' => [$val], 'type' => $type];
+            $rows[] = ['label' => $label, 'value' => $val, 'type' => $type];
         };
 
         $add('Operating activities', null, 'section');
@@ -177,14 +199,61 @@ class AnnualReportService
         $add('Cash at beginning of period', $cf['opening_cash']);
         $add('Cash at end of period', $cf['closing_cash'], 'total');
 
+        return $rows;
+    }
+
+    private function cashFlowStatement(string $from, string $to): array
+    {
+        [$pf, $pt] = $this->priorRange($from, $to);
+        $cf = $this->cashFlow->build($from, $to);
+        $cur = $this->cashFlowRows($cf);
+        $prev = $this->cashFlowRows($this->cashFlow->build($pf, $pt));
+
+        // Line items differ between years, so merge by label and keep section order.
+        $rows = [];
+        $prevByLabel = [];
+        foreach ($prev as $r) $prevByLabel[$r['type'] . '|' . $r['label']] = $r['value'];
+
+        $curKeys = [];
+        foreach ($cur as $r) {
+            $key = $r['type'] . '|' . $r['label'];
+            $curKeys[$key] = true;
+            $rows[] = ['label' => $r['label'], 'values' => [$r['value'], $r['type'] === 'section' ? null : ($prevByLabel[$key] ?? 0.0)], 'type' => $r['type']];
+        }
+        // Prior-only lines are inserted just before the subtotal that closes their section.
+        foreach ($prev as $r) {
+            $key = $r['type'] . '|' . $r['label'];
+            if (isset($curKeys[$key]) || $r['type'] !== 'line') continue;
+            if (in_array($r['label'], ['Net profit / (loss)', 'Cash at beginning of period'], true)) continue;
+            $pos = $this->sectionEnd($rows, $prev, $r);
+            array_splice($rows, $pos, 0, [['label' => $r['label'], 'values' => [0.0, $r['value']], 'type' => 'line']]);
+        }
+
         return [
             'key' => 'cashflow', 'title' => 'Cash Flow Statement',
-            'subtitle' => $this->range($from, $to),
-            'columns' => ['Amount (TZS)'], 'rows' => $rows,
+            'subtitle' => $this->range($from, $to) . ' (compared with the same period one year earlier)',
+            'columns' => [$this->periodLabel($from, $to), $this->periodLabel($pf, $pt)],
+            'rows' => $rows,
             'check' => ['ok' => $cf['reconciled'], 'message' => $cf['reconciled']
                 ? 'Reconciled: opening cash plus net change equals closing cash.'
                 : 'Does not reconcile to cash balances; check entries in the period.'],
         ];
+    }
+
+    /** Index in $rows of the subtotal closing the section that $item belongs to in $prev. */
+    private function sectionEnd(array $rows, array $prev, array $item): int
+    {
+        $section = null;
+        foreach ($prev as $r) {
+            if ($r['type'] === 'section') $section = $r['label'];
+            if ($r === $item) break;
+        }
+        $closing = ['Operating activities' => 'Net cash from operating activities', 'Investing activities' => 'Net cash from investing activities', 'Financing activities' => 'Net cash from financing activities'][$section] ?? null;
+        foreach ($rows as $i => $r) {
+            if ($r['label'] === $closing) return $i;
+        }
+
+        return count($rows);
     }
 
     private function equityStatement(string $from, string $to): array
