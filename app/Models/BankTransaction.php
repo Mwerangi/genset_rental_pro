@@ -38,6 +38,12 @@ class BankTransaction extends Model
         return $this->belongsTo(JournalEntry::class);
     }
 
+    /** Expense slices when this transaction was reconciled as a split. */
+    public function allocations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(BankTransactionAllocation::class);
+    }
+
     public function reconciledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reconciled_by');
@@ -65,6 +71,7 @@ class BankTransaction extends Model
             \App\Models\SupplierPayment::class => \App\Models\SupplierPayment::class,
             \App\Models\AccountTransfer::class => \App\Models\AccountTransfer::class,
             \App\Models\Expense::class         => \App\Models\Expense::class,
+            \App\Models\CustomerDeposit::class  => \App\Models\CustomerDeposit::class,
         ];
 
         $class = $allowed[$this->reconciled_payment_type] ?? null;

@@ -6,6 +6,8 @@ use App\Models\Account;
 use App\Models\BankAccount;
 use App\Models\CashRequest;
 use App\Models\CreditNote;
+use App\Models\CustomerDeposit;
+use App\Models\DebitNote;
 use App\Models\Expense;
 use App\Models\FuelLog;
 use App\Models\Genset;
@@ -856,6 +858,78 @@ class JournalEntryService
             $cn->issued_date->toDateString(),
             $cn->issued_by
         );
+    }
+
+    /** Credit-note value beyond what the invoice still owed becomes a customer credit: DR 1140 / CR 2150. */
+    public function onCreditNoteExcess(CreditNote $cn, CustomerDeposit $dep, float $excess): ?JournalEntry
+    {
+        return $this->createAndPost("Credit balance from {$cn->cn_number}", 'customer_deposit', $dep->id, [
+            ['account_code' => '1140', 'debit' => $excess, 'credit' => 0, 'description' => "Over-credit moved out of AR — {$cn->cn_number}"],
+            ['account_code' => '2150', 'debit' => 0, 'credit' => $excess, 'description' => "Customer credit — {$cn->cn_number}"],
+        ], $cn->issued_date->toDateString(), $cn->issued_by);
+    }
+
+    // ─── DEBIT NOTE ──────────────────────────────────────────────────
+
+    /**
+     * When a debit note is issued (extra charge on an invoice):
+     *   DR 1140 Accounts Receivable  (total_amount)
+     *   CR 4100 Revenue              (amount)
+     *   CR 2120 VAT Payable          (vat_amount)  [if any]
+     */
+    public function onDebitNoteIssued(DebitNote $dn): ?JournalEntry
+    {
+        $lines = [
+            ['account_code' => '1140', 'debit' => (float) $dn->total_amount, 'credit' => 0, 'description' => "AR increased — {$dn->dn_number}"],
+            ['account_code' => '4100', 'debit' => 0, 'credit' => (float) $dn->amount, 'description' => "Debit note — {$dn->dn_number}"],
+        ];
+        if ((float) $dn->vat_amount > 0) {
+            $lines[] = ['account_code' => '2120', 'debit' => 0, 'credit' => (float) $dn->vat_amount, 'description' => "VAT charged — {$dn->dn_number}"];
+        }
+
+        return $this->createAndPost("Debit note issued — {$dn->dn_number}", 'debit_note', $dn->id, $lines,
+            $dn->issued_date->toDateString(), $dn->issued_by);
+    }
+
+    // ─── CUSTOMER DEPOSITS ───────────────────────────────────────────
+
+    /** Cash received in advance: DR bank / CR 2150 Customer Deposits (liability). */
+    public function onCustomerDepositReceived(CustomerDeposit $dep): ?JournalEntry
+    {
+        $bankCoa = Account::find($dep->bankAccount?->account_id);
+        if (!$bankCoa) return null;
+
+        $je = $this->createAndPost("Customer deposit received — {$dep->deposit_number}", 'customer_deposit', $dep->id, [
+            ['account_code' => $bankCoa->code, 'debit' => (float) $dep->amount, 'credit' => 0, 'description' => "Deposit {$dep->deposit_number}"],
+            ['account_code' => '2150', 'debit' => 0, 'credit' => (float) $dep->amount, 'description' => "Deposit held — {$dep->deposit_number}"],
+        ], $dep->received_date->toDateString(), $dep->created_by, $dep->reference);
+
+        if ($je) $dep->bankAccount->syncCurrentBalance();
+        return $je;
+    }
+
+    /** Deposit used to pay an invoice: DR 2150 / CR 1140 Accounts Receivable. */
+    public function onCustomerDepositApplied(CustomerDeposit $dep, Invoice $invoice, float $amount, string $date, ?int $userId): ?JournalEntry
+    {
+        return $this->createAndPost("Deposit {$dep->deposit_number} applied to {$invoice->invoice_number}", 'customer_deposit', $dep->id, [
+            ['account_code' => '2150', 'debit' => $amount, 'credit' => 0, 'description' => "Deposit applied — {$dep->deposit_number}"],
+            ['account_code' => '1140', 'debit' => 0, 'credit' => $amount, 'description' => "AR settled — {$invoice->invoice_number}"],
+        ], $date, $userId);
+    }
+
+    /** Deposit returned to the customer: DR 2150 / CR bank. */
+    public function onCustomerDepositRefunded(CustomerDeposit $dep, BankAccount $bank, float $amount, string $date, ?int $userId): ?JournalEntry
+    {
+        $bankCoa = Account::find($bank->account_id);
+        if (!$bankCoa) return null;
+
+        $je = $this->createAndPost("Deposit {$dep->deposit_number} refunded", 'customer_deposit', $dep->id, [
+            ['account_code' => '2150', 'debit' => $amount, 'credit' => 0, 'description' => "Deposit refunded — {$dep->deposit_number}"],
+            ['account_code' => $bankCoa->code, 'debit' => 0, 'credit' => $amount, 'description' => "Refund via {$bank->name}"],
+        ], $date, $userId);
+
+        if ($je) $bank->syncCurrentBalance();
+        return $je;
     }
 
     // ─── STOCK OUT (Maintenance use) ─────────────────────────────────

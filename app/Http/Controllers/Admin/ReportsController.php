@@ -387,6 +387,7 @@ class ReportsController extends Controller
             ->join('journal_entries', 'journal_entry_lines.journal_entry_id', '=', 'journal_entries.id')
             ->join('accounts', 'journal_entry_lines.account_id', '=', 'accounts.id')
             ->where('journal_entries.status', 'posted')
+            ->where(fn ($q) => $q->whereNull('journal_entries.source_type')->orWhere('journal_entries.source_type', '!=', 'year_end_close'))
             ->whereBetween('journal_entries.entry_date', [$from, $to]);
 
         // Revenue: credit-normal — net = SUM(credit) - SUM(debit)

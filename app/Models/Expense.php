@@ -116,6 +116,12 @@ class Expense extends Model
                     ->where('reconciled_payment_type', static::class);
     }
 
+    /** Bank transactions that were split across several expenses, including this one. */
+    public function splitBankTransactions(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(BankTransaction::class, 'bank_transaction_allocations')->withPivot('amount')->withTimestamps();
+    }
+
     /**
      * @deprecated  Use bankTransactions() (hasMany). Kept for backwards compatibility.
      */

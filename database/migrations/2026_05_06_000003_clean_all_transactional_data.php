@@ -68,7 +68,9 @@ return new class extends Migration
         DB::transaction(function () {
 
             // Disable FK checks so we can delete in any order without constraint errors
-            DB::statement('SET FOREIGN_KEY_CHECKS=0');
+            $fkOff = DB::getDriverName() === 'sqlite' ? 'PRAGMA foreign_keys = OFF' : 'SET FOREIGN_KEY_CHECKS=0';
+            $fkOn  = DB::getDriverName() === 'sqlite' ? 'PRAGMA foreign_keys = ON'  : 'SET FOREIGN_KEY_CHECKS=1';
+            DB::statement($fkOff);
 
             try {
                 // Helper: delete from table only if it exists (guards against
@@ -124,7 +126,7 @@ return new class extends Migration
                 $nullify('gensets', 'journal_entry_id');
 
             } finally {
-                DB::statement('SET FOREIGN_KEY_CHECKS=1');
+                DB::statement($fkOn);
             }
         });
     }

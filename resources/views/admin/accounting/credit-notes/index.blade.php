@@ -76,8 +76,8 @@
                 @endphp
                 <tr class="hover:bg-gray-50">
                     <td class="px-4 py-3 font-medium text-gray-900">{{ $cn->cn_number }}</td>
-                    <td class="px-4 py-3 text-gray-600">{{ $cn->issue_date->format('d M Y') }}</td>
-                    <td class="px-4 py-3 text-gray-700">{{ $cn->client?->name }}</td>
+                    <td class="px-4 py-3 text-gray-600">{{ $cn->issued_date->format('d M Y') }}</td>
+                    <td class="px-4 py-3 text-gray-700">{{ $cn->client?->display_name }}</td>
                     <td class="px-4 py-3">
                         @if($cn->invoice)
                         <span class="font-mono text-xs text-blue-600">{{ $cn->invoice->invoice_number }}</span>

@@ -33,6 +33,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '2120', 'name' => 'VAT Payable (TRA)',             'type' => 'liability', 'sub_type' => 'current_liability',       'normal_balance' => 'credit', 'is_system' => true,  'parent_code' => '2100'],
             ['code' => '2130', 'name' => 'WHT Payable (TRA)',             'type' => 'liability', 'sub_type' => 'current_liability',       'normal_balance' => 'credit', 'is_system' => true,  'parent_code' => '2100'],
             ['code' => '2140', 'name' => 'Accrued Expenses',              'type' => 'liability', 'sub_type' => 'current_liability',       'normal_balance' => 'credit', 'is_system' => false, 'parent_code' => '2100'],
+            ['code' => '2150', 'name' => 'Customer Deposits',             'type' => 'liability', 'sub_type' => 'current_liability',       'normal_balance' => 'credit', 'is_system' => true,  'parent_code' => '2100'],
             ['code' => '2200', 'name' => 'Long-term Liabilities',         'type' => 'liability', 'sub_type' => 'long_term_liability',     'normal_balance' => 'credit', 'is_system' => false, 'parent_code' => '2000'],
             ['code' => '2210', 'name' => 'Loans Payable',                 'type' => 'liability', 'sub_type' => 'long_term_liability',     'normal_balance' => 'credit', 'is_system' => false, 'parent_code' => '2200'],
 
@@ -40,6 +41,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '3000', 'name' => 'Equity',                        'type' => 'equity',    'sub_type' => null,             'normal_balance' => 'credit', 'is_system' => true,  'parent_code' => null],
             ['code' => '3100', 'name' => "Owner's Capital",               'type' => 'equity',    'sub_type' => 'equity',         'normal_balance' => 'credit', 'is_system' => false, 'parent_code' => '3000'],
             ['code' => '3200', 'name' => 'Retained Earnings',             'type' => 'equity',    'sub_type' => 'equity',         'normal_balance' => 'credit', 'is_system' => false, 'parent_code' => '3000'],
+            ['code' => '3300', 'name' => "Owner's Drawings",               'type' => 'equity',    'sub_type' => 'equity',         'normal_balance' => 'credit', 'is_system' => false, 'parent_code' => '3000'],
 
             // ── REVENUE ───────────────────────────────────────────────
             ['code' => '4000', 'name' => 'Revenue',                       'type' => 'revenue',   'sub_type' => null,             'normal_balance' => 'credit', 'is_system' => true,  'parent_code' => null],
@@ -59,6 +61,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '5230', 'name' => 'Transport & Logistics',         'type' => 'expense',   'sub_type' => 'operating',      'normal_balance' => 'debit',  'is_system' => false, 'parent_code' => '5200'],
             ['code' => '5240', 'name' => 'Administration',                'type' => 'expense',   'sub_type' => 'operating',      'normal_balance' => 'debit',  'is_system' => false, 'parent_code' => '5200'],
             ['code' => '5250', 'name' => 'Marketing & Advertising',       'type' => 'expense',   'sub_type' => 'operating',      'normal_balance' => 'debit',  'is_system' => false, 'parent_code' => '5200'],
+            ['code' => '5260', 'name' => 'Depreciation Expense',          'type' => 'expense',   'sub_type' => 'operating',      'normal_balance' => 'debit',  'is_system' => true,  'parent_code' => '5200'],
             ['code' => '5300', 'name' => 'Financial Expenses',            'type' => 'expense',   'sub_type' => 'financial',      'normal_balance' => 'debit',  'is_system' => false, 'parent_code' => '5000'],
             ['code' => '5310', 'name' => 'Bank Charges',                  'type' => 'expense',   'sub_type' => 'financial',      'normal_balance' => 'debit',  'is_system' => false, 'parent_code' => '5300'],
             ['code' => '5320', 'name' => 'Bad Debt Write-off',            'type' => 'expense',   'sub_type' => 'financial',      'normal_balance' => 'debit',  'is_system' => true,  'parent_code' => '5300'],

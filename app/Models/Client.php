@@ -103,6 +103,12 @@ class Client extends Model
 
     // ─── Computed Attributes ──────────────────────────────────────────────────
 
+    /** Many views read ->name; the clients table only has company_name / full_name. */
+    public function getNameAttribute(): string
+    {
+        return $this->display_name;
+    }
+
     public function getDisplayNameAttribute(): string
     {
         return $this->company_name ?: $this->full_name;

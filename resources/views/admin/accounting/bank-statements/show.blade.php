@@ -153,6 +153,21 @@
                                 Reconciled {{ $tx->reconciled_at?->format('d M Y') }}
                             </span>
                             @php $rp = $tx->reconciledPaymentModel; @endphp
+                            @if($tx->allocations->isNotEmpty())
+                                <div class="mt-0.5 space-y-0.5">
+                                    @foreach($tx->allocations as $al)
+                                    @if($al->expense_id)
+                                    <a href="{{ route('admin.accounting.expenses.show', $al->expense_id) }}" class="block text-xs text-blue-600 hover:underline font-medium">
+                                        → {{ $al->expense?->expense_number }}: {{ Str::limit($al->expense?->description, 32) }} — {{ number_format($al->amount, 2) }}
+                                    </a>
+                                    @elseif($al->customer_deposit_id)
+                                    <a href="{{ route('admin.accounting.customer-deposits.show', $al->customer_deposit_id) }}" class="block text-xs text-blue-600 hover:underline font-medium">→ Deposit {{ $al->customerDeposit?->deposit_number }} — {{ number_format($al->amount, 2) }}</a>
+                                    @else
+                                    <span class="block text-xs text-blue-700 font-medium">→ {{ $al->invoicePayment?->receipt_number ?: 'Payment' }}: {{ $al->invoicePayment?->invoice?->invoice_number }} — {{ number_format($al->amount, 2) }}</span>
+                                    @endif
+                                    @endforeach
+                                </div>
+                            @endif
                             @if($rp instanceof \App\Models\Expense)
                                 <a href="{{ route('admin.accounting.expenses.show', $rp) }}"
                                    class="block text-xs text-blue-600 hover:underline mt-0.5 font-medium">
@@ -163,6 +178,8 @@
                                     → Invoice Pmt {{ $rp->receipt_number ?? $rp->reference ?? '#'.$rp->id }}
                                     @if($rp->invoice?->client)· {{ $rp->invoice->client->company_name ?? $rp->invoice->client->full_name }}@endif
                                 </span>
+                            @elseif($rp instanceof \App\Models\CustomerDeposit)
+                                <a href="{{ route('admin.accounting.customer-deposits.show', $rp) }}" class="block text-xs text-blue-600 hover:underline mt-0.5 font-medium">→ Deposit {{ $rp->deposit_number }} · {{ $rp->client?->display_name }}</a>
                             @elseif($rp instanceof \App\Models\SupplierPayment)
                                 <span class="block text-xs text-gray-500 mt-0.5">
                                     → Supplier Pmt {{ $rp->payment_number ?? $rp->reference ?? '#'.$rp->id }}
@@ -230,6 +247,9 @@
                                 <button type="button"
                                     onclick="openReconcileModal({{ $tx->id }}, '{{ addslashes($tx->description) }}', '{{ $tx->type }}', {{ $tx->amount }})"
                                     class="px-2 py-1 bg-purple-600 text-white rounded text-xs hover:bg-purple-700">Reconcile</button>
+                            <button type="button"
+                                onclick="openSplitModal({{ $tx->id }}, '{{ addslashes($tx->description) }}', {{ $tx->amount }}, '{{ $tx->type }}')"
+                                style="background:#4f46e5;color:#fff" class="px-2 py-1 rounded text-xs" title="Match this one bank line to several expenses / customer payments">Split</button>
                                 <form method="POST" action="{{ route('admin.accounting.bank-statements.transactions.ignore', [$bankStatement, $tx]) }}">
                                     @csrf
                                     <button type="submit" class="px-2 py-1 border border-gray-200 text-gray-500 rounded text-xs hover:bg-gray-50">
@@ -426,6 +446,43 @@
         </div>
     </div>
 
+    {{-- ── Split reconcile modal: one bank payment → many expenses ─── --}}
+    <div id="splitModal" style="background:rgba(0,0,0,.4)" class="fixed inset-0 z-50 hidden flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col">
+            <div class="px-6 pt-6 pb-3">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <h3 id="splitHeading" class="text-lg font-bold text-gray-900">Split across several expenses</h3>
+                        <p id="splitDesc" class="text-sm text-gray-500 mt-0.5"></p>
+                    </div>
+                    <button type="button" onclick="closeSplitModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+                </div>
+                <p class="mt-3 text-xs text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2">
+                    Use this when one bank payment covered several expense records (e.g. one 5,000,000 payment for five 1,000,000 fuel purchases).
+                    Tick the expenses and set how much of the payment belongs to each. The amounts must add up to the bank amount. No new journal entry is created.
+                </p>
+                <input type="text" id="splitSearch" placeholder="Search by expense no., description, reference or amount…" autocomplete="off"
+                    class="mt-3 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            </div>
+            <div id="splitList" class="px-6 overflow-y-auto flex-1 space-y-1.5 pb-2"></div>
+            <form id="splitForm" method="POST" class="border-t border-gray-100 px-6 py-4">
+                @csrf
+                <div id="splitInputs"></div>
+                <div class="flex items-center justify-between">
+                    <div class="text-sm">
+                        <span class="text-gray-500">Allocated</span> <span id="splitAllocated" class="font-bold font-mono">0.00</span>
+                        <span class="text-gray-500">of</span> <span id="splitTotal" class="font-bold font-mono">0.00</span>
+                        <span id="splitStatus" class="ml-2 text-xs"></span>
+                    </div>
+                    <div class="flex gap-3">
+                        <button type="button" onclick="closeSplitModal()" class="px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Cancel</button>
+                        <button type="submit" id="splitSubmit" disabled style="background:#4f46e5;color:#fff" class="px-4 py-2 rounded-lg text-sm font-medium">Reconcile split</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     {{-- ── Post All confirmation modal ──────────────────────────────── --}}
     <div id="postAllModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/40">
         <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm mx-4">
@@ -610,8 +667,10 @@
     let selectedPaymentId    = null;
     let reconcileSearchTimer = null;
 
+    let reconcileCurrentTx = null;
     function openReconcileModal(txId, desc, type, amount) {
         reconcileCurrentTxId = txId;
+        reconcileCurrentTx   = {desc, type, amount};
         selectedPaymentType  = null;
         selectedPaymentId    = null;
 
@@ -667,18 +726,22 @@
         const list = document.getElementById('reconcileMatchList');
         if (!matches || !matches.length) {
             list.innerHTML = '<p class="text-xs text-gray-400 italic py-3 px-2">No payments found. Try searching by invoice number, reference, or client/supplier name in the box below.</p>';
+            if (reconcileCurrentTx) {
+                list.innerHTML += '<div class="mx-2 mb-2 text-xs text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2">One bank line covering several expenses or customer payments? ' +
+                    '<button type="button" class="font-semibold underline" onclick="const t=reconcileCurrentTx,id=reconcileCurrentTxId;closeReconcileModal();openSplitModal(id,t.desc,t.amount,t.type)">Split this bank line</button></div>';
+            }
             return;
         }
 
         // Group by type for clarity
-        const inv = matches.filter(m => m.type === 'invoice_payment');
+        const inv = matches.filter(m => m.type === 'invoice_payment' || m.type === 'customer_deposit');
         const sup = matches.filter(m => m.type === 'supplier_payment');
         const trf = matches.filter(m => m.type === 'account_transfer');
         const exp = matches.filter(m => m.type === 'expense');
         let html = '';
 
         if (inv.length) {
-            html += `<p class="text-[11px] font-bold text-gray-400 uppercase tracking-wide px-1 mb-1">Invoice Payments</p>`;
+            html += `<p class="text-[11px] font-bold text-gray-400 uppercase tracking-wide px-1 mb-1">Customer Payments &amp; Deposits</p>`;
             html += inv.map(m => matchCard(m)).join('');
         }
         if (sup.length) {
@@ -752,5 +815,81 @@
         document.getElementById('reconcilePaymentId').value   = selectedPaymentId;
         document.getElementById('reconcileForm').submit();
     }
+
+    // ── Split reconcile (one bank payment → many expenses) ───────────
+    let splitType = 'debit', splitTxId = null, splitTotal = 0, splitTimer = null, splitSelected = {};
+    const fmtN = n => Number(n).toLocaleString('en', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+    function openSplitModal(txId, desc, amount, type) {
+        splitTxId = txId; splitType = type || 'debit'; splitTotal = Number(amount); splitSelected = {};
+        document.getElementById('splitDesc').textContent = desc + (splitType === 'credit' ? ' — Money IN ' : ' — Money OUT ') + fmtN(amount);
+        document.getElementById('splitTotal').textContent = fmtN(amount);
+        document.getElementById('splitSearch').value = '';
+        document.getElementById('splitForm').action = `/admin/accounting/bank-statements/{{ $bankStatement->id }}/transactions/${txId}/reconcile-split`;
+        document.getElementById('splitHeading').textContent = splitType === 'credit' ? 'Split across several customer payments' : 'Split across several expenses';
+        document.getElementById('splitModal').classList.remove('hidden');
+        loadSplitExpenses('');
+        updateSplitTotals();
+    }
+    function closeSplitModal() { document.getElementById('splitModal').classList.add('hidden'); splitTxId = null; }
+
+    function loadSplitExpenses(q) {
+        const list = document.getElementById('splitList');
+        list.innerHTML = '<p class="text-sm text-gray-400 py-4 text-center">Loading…</p>';
+        fetch(`/admin/accounting/bank-statements/{{ $bankStatement->id }}/transactions/${splitTxId}/expense-candidates?q=${encodeURIComponent(q)}`, {headers: {'Accept': 'application/json'}})
+            .then(r => r.json())
+            .then(d => renderSplitList(d.expenses))
+            .catch(() => list.innerHTML = '<p class="text-sm text-red-500 py-4 text-center">Could not load expenses.</p>');
+    }
+
+    function renderSplitList(items) {
+        const list = document.getElementById('splitList');
+        if (!items.length) { list.innerHTML = '<p class="text-sm text-gray-400 py-4 text-center">Nothing unreconciled found for this bank account.</p>'; return; }
+        list.innerHTML = items.map(e => {
+            const sel = splitSelected[e.id];
+            return `<div class="flex items-center gap-3 border border-gray-200 rounded-lg px-3 py-2">
+                <input type="checkbox" ${sel !== undefined ? 'checked' : ''} onchange="toggleSplit('${e.id}', ${e.outstanding}, this, ${e.fixed ? 'true' : 'false'})">
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm font-medium text-gray-900 truncate">${escH(e.number)} · ${escH(e.description || '')}</p>
+                    <p class="text-xs text-gray-500">${e.date} · ${escH(e.category || '')} · ${e.fixed ? 'amount' : 'outstanding'} ${fmtN(e.outstanding)}</p>
+                </div>
+                <input type="number" step="0.01" min="0" max="${e.outstanding}" id="split-amt-${e.id}" value="${sel !== undefined ? sel : ''}" ${sel === undefined ? 'disabled' : ''}
+                    ${e.fixed ? 'readonly' : ''} oninput="setSplitAmount('${e.id}', this.value)" class="w-32 border border-gray-300 rounded px-2 py-1 text-right text-sm font-mono disabled:bg-gray-100">
+            </div>`;
+        }).join('');
+    }
+
+    function toggleSplit(id, outstanding, cb, fixed) {
+        const inp = document.getElementById('split-amt-' + id);
+        if (cb.checked) {
+            const left = Math.max(0, Math.round((splitTotal - allocatedSum()) * 100) / 100);
+            splitSelected[id] = fixed ? outstanding : (Math.min(outstanding, left) || outstanding);
+            inp.disabled = false; inp.value = splitSelected[id];
+        } else {
+            delete splitSelected[id]; inp.disabled = true; inp.value = '';
+        }
+        updateSplitTotals();
+    }
+    function setSplitAmount(id, v) { splitSelected[id] = parseFloat(v) || 0; updateSplitTotals(); }
+    function allocatedSum() { return Object.values(splitSelected).reduce((a, b) => a + (Number(b) || 0), 0); }
+
+    function updateSplitTotals() {
+        const sum = Math.round(allocatedSum() * 100) / 100;
+        const diff = Math.round((splitTotal - sum) * 100) / 100;
+        document.getElementById('splitAllocated').textContent = fmtN(sum);
+        const st = document.getElementById('splitStatus');
+        const ok = Math.abs(diff) < 0.01 && sum > 0;
+        st.textContent = ok ? 'Balanced' : (diff > 0 ? fmtN(diff) + ' still to allocate' : fmtN(-diff) + ' over');
+        st.className = 'ml-2 text-xs ' + (ok ? 'text-green-600' : 'text-amber-600');
+        const sb = document.getElementById('splitSubmit'); sb.disabled = !ok; sb.style.opacity = ok ? '1' : '.5'; sb.style.cursor = ok ? 'pointer' : 'not-allowed';
+        document.getElementById('splitInputs').innerHTML = Object.entries(splitSelected)
+            .map(([id, v]) => `<input type="hidden" name="allocations[${id}]" value="${v}">`).join('');
+    }
+
+    document.getElementById('splitSearch').addEventListener('input', function () {
+        clearTimeout(splitTimer);
+        splitTimer = setTimeout(() => loadSplitExpenses(this.value.trim()), 300);
+    });
+    document.getElementById('splitModal').addEventListener('click', e => { if (e.target.id === 'splitModal') closeSplitModal(); });
     </script>
 </x-admin-layout>

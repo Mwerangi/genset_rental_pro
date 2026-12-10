@@ -33,8 +33,17 @@ class JournalEntryController extends Controller
         ];
 
         $sourceTypes = $this->buildSourceTypes();
+        $requireApproval = \App\Models\CompanySetting::current()->require_je_approval;
 
-        return view('admin.accounting.journal-entries.index', compact('entries', 'stats', 'perPage', 'sourceTypes'));
+        return view('admin.accounting.journal-entries.index', compact('entries', 'stats', 'perPage', 'sourceTypes', 'requireApproval'));
+    }
+
+    public function toggleApproval()
+    {
+        $setting = \App\Models\CompanySetting::current();
+        $setting->update(['require_je_approval' => ! $setting->require_je_approval]);
+
+        return back()->with('success', 'Maker-checker approval is now ' . ($setting->require_je_approval ? 'ON' : 'OFF') . '.');
     }
 
     public function reversed(Request $request)
@@ -126,6 +135,8 @@ class JournalEntryController extends Controller
             'expense'                   => 'Expense',
             'cash_request'              => 'Cash Request',
             'credit_note'               => 'Credit Note',
+            'debit_note'                => 'Debit Note',
+            'customer_deposit'          => 'Customer Deposit',
             'account_transfer'          => 'Account Transfer',
             'account_transfer_reversal' => 'Transfer Reversal',
             'bank_statement'            => 'Bank Statement',
@@ -254,7 +265,9 @@ class JournalEntryController extends Controller
     public function show(JournalEntry $journalEntry)
     {
         $journalEntry->load(['lines.account', 'createdBy', 'reversedBy']);
-        return view('admin.accounting.journal-entries.show', compact('journalEntry'));
+        $postedBy = $journalEntry->posted_by ? \App\Models\User::find($journalEntry->posted_by) : null;
+        $requireApproval = \App\Models\CompanySetting::current()->require_je_approval;
+        return view('admin.accounting.journal-entries.show', compact('journalEntry', 'postedBy', 'requireApproval'));
     }
 
     public function post(JournalEntry $journalEntry)
@@ -267,7 +280,13 @@ class JournalEntryController extends Controller
             return back()->with('error', 'Journal entry is not balanced — debits must equal credits.');
         }
 
+        if (\App\Models\CompanySetting::current()->require_je_approval
+            && $journalEntry->created_by && (int) $journalEntry->created_by === (int) auth()->id()) {
+            return back()->with('error', 'Maker-checker is on: you cannot post an entry you created. Ask another approver to review and post it.');
+        }
+
         $journalEntry->post();
+        $journalEntry->update(['posted_by' => auth()->id()]);
 
         return back()->with('success', 'Journal entry posted successfully.');
     }

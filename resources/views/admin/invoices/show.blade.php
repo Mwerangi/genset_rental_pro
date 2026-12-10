@@ -246,6 +246,45 @@
                         @endpermission
                     @endif
                 </div>
+                @php
+                    $openDeposits = in_array($invoice->status, ['sent','partially_paid']) && $invoice->currency === 'TZS'
+                        ? \App\Models\CustomerDeposit::where('client_id', $invoice->client_id)->where('status', 'open')->get()->filter(fn($d) => $d->balance > 0)
+                        : collect();
+                    $depositApps = \App\Models\CustomerDepositApplication::with('deposit')->where('invoice_id', $invoice->id)->where('type', 'invoice')->get();
+                    $invOutstanding = (float) $invoice->total_amount - (float) $invoice->amount_paid;
+                @endphp
+                @if($openDeposits->isNotEmpty())
+                    @permission('manage_accounts')
+                    <div class="px-5 py-3 border-b border-gray-100" style="background:#eff6ff;">
+                        <p class="text-sm font-semibold" style="color:#1e40af;">This client has {{ number_format($openDeposits->sum(fn($d) => $d->balance), 0) }} in unused deposits / credits</p>
+                        <form method="POST" action="" id="applyDepForm" class="flex items-center gap-2 mt-2">
+                            @csrf
+                            <input type="hidden" name="invoice_id" value="{{ $invoice->id }}">
+                            <select id="applyDepSelect" class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
+                                @foreach($openDeposits as $d)
+                                <option value="{{ route('admin.accounting.customer-deposits.apply', $d) }}" data-max="{{ min($d->balance, $invOutstanding) }}">{{ $d->deposit_number }} — {{ number_format($d->balance, 0) }} available</option>
+                                @endforeach
+                            </select>
+                            <input type="number" step="0.01" min="0.01" name="amount" id="applyDepAmount" required class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm w-36">
+                            <button type="submit" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style="background:#2563eb;">Apply to this invoice</button>
+                        </form>
+                        <script>
+                            (function () {
+                                const f = document.getElementById('applyDepForm'), sel = document.getElementById('applyDepSelect'), amt = document.getElementById('applyDepAmount');
+                                const sync = () => { f.action = sel.value; amt.value = sel.selectedOptions[0].dataset.max; };
+                                sel.addEventListener('change', sync); sync();
+                            })();
+                        </script>
+                    </div>
+                    @endpermission
+                @endif
+                @if($depositApps->isNotEmpty())
+                    <div class="px-5 py-3 border-b border-gray-100 text-sm text-gray-600">
+                        @foreach($depositApps as $a)
+                            <div class="flex justify-between"><span>Paid from deposit <a class="text-blue-600 hover:underline" href="{{ route('admin.accounting.customer-deposits.show', $a->deposit) }}">{{ $a->deposit?->deposit_number }}</a> · {{ $a->applied_date->format('d M Y') }}</span><span class="font-mono">{{ number_format($a->amount, 0) }}</span></div>
+                        @endforeach
+                    </div>
+                @endif
                 @if($invoice->payments->isEmpty())
                     <div class="px-5 py-8 text-center text-gray-400 text-sm">No payments recorded yet</div>
                 @else

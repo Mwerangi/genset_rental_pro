@@ -236,7 +236,7 @@
             @endif
 
             {{-- Bank Reconciliation --}}
-            @php $bankTxns = $expense->bankTransactions->load('bankStatement'); @endphp
+            @php $bankTxns = $expense->bankTransactions->merge($expense->splitBankTransactions)->unique('id')->load('bankStatement'); @endphp
             @if($bankTxns->isNotEmpty())
             @php
                 $isFullyReconciled = (float) $expense->amount_reconciled >= (float) $expense->total_amount;
@@ -272,10 +272,10 @@
                 <div class="border border-gray-200 rounded-lg p-3 mb-2 bg-white text-sm last:mb-0">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                            Payment {{ $loop_i + 1 }} of {{ $bankTxns->count() }}
+                            Payment {{ $loop_i + 1 }} of {{ $bankTxns->count() }}@if($bt->pivot) · part of a {{ number_format((float) $bt->amount, 0) }} bank payment @endif
                         </span>
                         <span class="font-mono font-bold text-gray-900 text-xs">
-                            {{ number_format((float) $bt->amount, 0) }}
+                            {{ number_format((float) ($bt->pivot->amount ?? $bt->amount), 0) }}
                         </span>
                     </div>
                     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">

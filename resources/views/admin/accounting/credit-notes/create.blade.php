@@ -52,11 +52,11 @@
                 </select>
             </div>
             {{-- Hidden input used when invoice locks the client --}}
-            <input type="hidden" name="client_id" id="clientHidden">
+            <input type="hidden" name="client_id" id="clientHidden" disabled>
 
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Issue Date <span class="text-red-500">*</span></label>
-                <input type="date" name="issue_date" value="{{ old('issue_date', date('Y-m-d')) }}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500" required>
+                <input type="date" name="issued_date" value="{{ old('issued_date', date('Y-m-d')) }}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500" required>
             </div>
 
             <div>
@@ -105,12 +105,15 @@
             clientLockedName.textContent = opt.dataset.clientName || '';
             clientHidden.value           = opt.dataset.client || '';
             clientSelect.removeAttribute('required');
-            clientSelect.value = '';
+            clientSelect.disabled = true;
+            clientHidden.disabled = false;
         } else {
             // No invoice — show free picker
             clientLockedBlock.classList.add('hidden');
             clientPickerBlock.classList.remove('hidden');
             clientHidden.value           = '';
+            clientHidden.disabled = true;
+            clientSelect.disabled = false;
             clientSelect.setAttribute('required', 'required');
         }
     }

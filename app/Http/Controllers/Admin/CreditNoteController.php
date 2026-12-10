@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\CreditNote;
+use App\Models\CustomerDeposit;
 use App\Models\Invoice;
 use App\Models\UserActivityLog;
 use App\Services\JournalEntryService;
 use App\Services\PermissionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CreditNoteController extends Controller
 {
@@ -99,7 +101,7 @@ class CreditNoteController extends Controller
 
         UserActivityLog::record(
             auth()->id(), 'created',
-            'Created credit note ' . $creditNote->cn_number . ' for ' . ($creditNote->client?->name ?? 'client'),
+            'Created credit note ' . $creditNote->cn_number . ' for ' . ($creditNote->client?->display_name ?? 'client'),
             CreditNote::class, $creditNote->id
         );
 
@@ -117,51 +119,108 @@ class CreditNoteController extends Controller
         return view('admin.accounting.credit-notes.show', compact('creditNote'));
     }
 
-    /** Issue (finalize) a draft credit note — creates JE */
+    /**
+     * Issue (finalize) a draft credit note — creates the JE.
+     * Whatever part of the credit the invoice still owed reduces the invoice; any excess
+     * (or the whole amount for a standalone note) becomes a customer credit in 2150.
+     */
     public function issue(CreditNote $creditNote)
     {
         if ($creditNote->status !== 'draft') {
             return back()->with('error', 'Only draft credit notes can be issued.');
         }
 
-        $je = app(JournalEntryService::class)->onCreditNoteIssued($creditNote);
+        try {
+            $je = DB::transaction(function () use ($creditNote) {
+                $je    = app(JournalEntryService::class)->onCreditNoteIssued($creditNote);
+                if (!$je) {
+                    throw new \RuntimeException('Could not post the journal entry (check accounts 1140, 4100, 2120 and that the period is open).');
+                }
+                $total = round((float) $creditNote->total_amount, 2);
 
-        $creditNote->update([
-            'status'          => 'issued',
-            'journal_entry_id' => $je?->id,
-        ]);
+                $excess = $total;
+                if ($creditNote->invoice_id) {
+                    $invoice     = Invoice::lockForUpdate()->find($creditNote->invoice_id);
+                    $outstanding = max(0, round((float) $invoice->total_amount - (float) $invoice->amount_paid, 2));
+                    $applied     = min($total, $outstanding);
+                    $excess      = round($total - $applied, 2);
+                    $newPaid     = (float) $invoice->amount_paid + $applied;
+                    $invoice->update(['amount_paid' => $newPaid, 'status' => $newPaid >= (float) $invoice->total_amount ? 'paid' : ($newPaid > 0 ? 'partially_paid' : $invoice->status)]);
+                }
 
-        // If linked to an invoice, apply credit to invoice
-        if ($creditNote->invoice_id) {
-            $invoice = $creditNote->invoice;
-            $newPaid = min($invoice->total_amount, (float) $invoice->amount_paid + (float) $creditNote->total_amount);
-            $status  = $newPaid >= $invoice->total_amount ? 'paid' : 'partially_paid';
-            $invoice->update(['amount_paid' => $newPaid, 'status' => $status]);
-            $creditNote->update(['status' => 'applied']);
+                if ($excess > 0) {
+                    $dep = CustomerDeposit::create([
+                        'client_id' => $creditNote->client_id, 'bank_account_id' => null, 'amount' => $excess,
+                        'received_date' => $creditNote->issued_date, 'payment_method' => 'credit_note', 'reference' => $creditNote->cn_number,
+                        'status' => 'open', 'credit_note_id' => $creditNote->id, 'created_by' => auth()->id(),
+                        'notes' => 'Credit balance from ' . $creditNote->cn_number,
+                    ]);
+                    $exJe = app(JournalEntryService::class)->onCreditNoteExcess($creditNote, $dep, $excess);
+                    if (!$exJe) {
+                        throw new \RuntimeException('Could not post the customer-credit journal entry (account 2150 missing?).');
+                    }
+                    $dep->update(['journal_entry_id' => $exJe->id]);
+                }
+
+                $creditNote->update([
+                    'status'           => $creditNote->invoice_id ? 'applied' : 'issued',
+                    'journal_entry_id' => $je->id,
+                ]);
+                return $je;
+            });
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
         }
 
         UserActivityLog::record(
             auth()->id(), 'issued',
-            'Issued credit note ' . $creditNote->cn_number . ($je ? ' (JE: ' . $je->entry_number . ')' : ''),
+            'Issued credit note ' . $creditNote->cn_number . ' (JE: ' . $je->entry_number . ')',
             CreditNote::class, $creditNote->id
         );
 
-        return back()->with('success', 'Credit note issued' . ($je ? " (JE: {$je->entry_number})." : '.'));
+        $dep = CustomerDeposit::where('credit_note_id', $creditNote->id)->first();
+        return back()->with('success', 'Credit note issued (JE: ' . $je->entry_number . ').'
+            . ($dep ? ' ' . number_format($dep->amount, 0) . ($creditNote->invoice_id ? ' exceeded what the invoice owed and' : '') . ' was kept as a customer credit (' . $dep->deposit_number . ').' : ''));
     }
 
     /** Void a credit note */
     public function void(CreditNote $creditNote)
     {
-        if (!in_array($creditNote->status, ['issued', 'draft'])) {
+        if (!in_array($creditNote->status, ['issued', 'applied', 'draft'])) {
             return back()->with('error', 'Cannot void this credit note.');
         }
 
-        // Reverse the JE if already posted
-        if ($creditNote->journalEntry && $creditNote->journalEntry->status === 'posted' && !$creditNote->journalEntry->is_reversed) {
-            $creditNote->journalEntry->reverse('Credit note voided', auth()->id());
+        $dep = CustomerDeposit::where('credit_note_id', $creditNote->id)->where('status', '!=', 'voided')->first();
+        if ($dep && ((float) $dep->amount_applied > 0 || (float) $dep->amount_refunded > 0)) {
+            return back()->with('error', "The customer credit {$dep->deposit_number} from this note has already been used or refunded; reverse that first.");
         }
 
-        $creditNote->update(['status' => 'voided']);
+        DB::transaction(function () use ($creditNote, $dep) {
+            if ($dep) {
+                $depJe = $dep->journalEntry;
+                if ($depJe && $depJe->status === 'posted' && !$depJe->is_reversed) {
+                    $depJe->reverse('Credit note voided', auth()->id());
+                }
+                $dep->update(['status' => 'voided']);
+            }
+
+            if ($creditNote->journalEntry && $creditNote->journalEntry->status === 'posted' && !$creditNote->journalEntry->is_reversed) {
+                $creditNote->journalEntry->reverse('Credit note voided', auth()->id());
+            }
+
+            // Take back only the part that was applied to the invoice
+            if ($creditNote->status === 'applied' && $creditNote->invoice) {
+                $invoice = $creditNote->invoice;
+                $applied = (float) $creditNote->total_amount - (float) ($dep?->amount ?? 0);
+                $paid    = max(0, (float) $invoice->amount_paid - $applied);
+                $invoice->update([
+                    'amount_paid' => $paid,
+                    'status'      => $paid <= 0 ? 'sent' : ($paid >= (float) $invoice->total_amount ? 'paid' : 'partially_paid'),
+                ]);
+            }
+
+            $creditNote->update(['status' => 'voided']);
+        });
 
         UserActivityLog::record(
             auth()->id(), 'voided',

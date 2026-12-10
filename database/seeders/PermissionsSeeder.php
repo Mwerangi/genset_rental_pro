@@ -100,6 +100,7 @@ class PermissionsSeeder extends Seeder
         'manage_accounts'          => ['Manage Chart of Accounts',                      'Accounting', 2],
         'manage_bank_accounts'     => ['Manage Bank Accounts & Transfers',              'Accounting', 3],
         'manage_expense_categories' => ['Manage Expense Categories',                   'Accounting', 4],
+        'manage_fiscal_periods'    => ['Manage Fiscal Years & Close/Reopen Periods',    'Accounting', 30],
 
         // ── Journal Entries ───────────────────────────────────────────
         'view_journal_entries'          => ['View Journal Entries',                     'Accounting', 5],
@@ -198,7 +199,7 @@ class PermissionsSeeder extends Seeder
             'view_invoices', 'create_invoices', 'edit_invoices', 'send_invoices',
             'record_invoice_payment', 'void_invoices', 'write_off_invoices', 'view_all_invoices',
             // Accounting
-            'view_accounting', 'manage_accounts', 'manage_bank_accounts', 'manage_expense_categories',
+            'view_accounting', 'manage_accounts', 'manage_bank_accounts', 'manage_expense_categories', 'manage_fiscal_periods',
             'view_journal_entries', 'create_journal_entries', 'edit_journal_entries', 'delete_journal_entries', 'force_delete_journal_entries',
             'post_journal_entries', 'reverse_journal_entries',
             // Expenses
@@ -235,7 +236,7 @@ class PermissionsSeeder extends Seeder
             'view_invoices', 'create_invoices', 'edit_invoices', 'send_invoices',
             'record_invoice_payment', 'void_invoices', 'write_off_invoices', 'view_all_invoices',
             // Accounting (full setup)
-            'view_accounting', 'manage_accounts', 'manage_bank_accounts', 'manage_expense_categories',
+            'view_accounting', 'manage_accounts', 'manage_bank_accounts', 'manage_expense_categories', 'manage_fiscal_periods',
             'view_journal_entries', 'create_journal_entries', 'edit_journal_entries', 'delete_journal_entries', 'force_delete_journal_entries',
             'post_journal_entries', 'reverse_journal_entries',
             // Expenses (full)
@@ -351,7 +352,7 @@ class PermissionsSeeder extends Seeder
             'view_invoices', 'create_invoices', 'edit_invoices', 'send_invoices',
             'record_invoice_payment', 'void_invoices', 'view_all_invoices',
             // Accounting (full setup)
-            'view_accounting', 'manage_accounts', 'manage_bank_accounts', 'manage_expense_categories',
+            'view_accounting', 'manage_accounts', 'manage_bank_accounts', 'manage_expense_categories', 'manage_fiscal_periods',
             'view_journal_entries', 'create_journal_entries', 'edit_journal_entries', 'delete_journal_entries',
             'post_journal_entries',
             // Expenses

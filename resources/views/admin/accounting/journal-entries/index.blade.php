@@ -24,6 +24,24 @@
     <div class="mb-4 bg-green-50 border border-green-200 rounded-lg px-4 py-3 text-sm text-green-700">{{ session('success') }}</div>
     @endif
 
+    @if(session('error'))
+    <div class="mb-4 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
+    @endif
+
+    <div class="mb-5 flex items-center justify-between bg-white border border-gray-200 rounded-xl shadow-sm px-4 py-3">
+        <div>
+            <p class="text-sm font-semibold text-gray-800">Maker-checker approval: <span class="{{ $requireApproval ? 'text-green-600' : 'text-gray-500' }}">{{ $requireApproval ? 'ON' : 'OFF' }}</span></p>
+            <p class="text-xs text-gray-500">When ON, the person who drafted a manual entry cannot post it — a different user must review and post it.
+                @if($stats['draft'] > 0) <span class="text-amber-700 font-medium">{{ $stats['draft'] }} draft(s) awaiting approval.</span>@endif</p>
+        </div>
+        @permission('manage_accounts')
+        <form method="POST" action="{{ route('admin.accounting.journal-entries.approval-setting') }}">
+            @csrf
+            <button type="submit" class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">Turn {{ $requireApproval ? 'OFF' : 'ON' }}</button>
+        </form>
+        @endpermission
+    </div>
+
     <!-- Tabs -->
     <div class="flex gap-1 mb-5 border-b border-gray-200">
         <a href="{{ route('admin.accounting.journal-entries.index') }}"

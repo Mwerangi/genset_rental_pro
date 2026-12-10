@@ -239,13 +239,13 @@ class BankStatementController extends Controller
         $perPage = in_array($perPage, [10, 20, 50, 100]) ? $perPage : 20;
 
         $allTransactions = $bankStatement->transactions()
-            ->with(['contraAccount', 'journalEntry', 'reconciledPaymentModel'])
+            ->with(['contraAccount', 'journalEntry', 'reconciledPaymentModel', 'allocations.expense', 'allocations.invoicePayment.invoice', 'allocations.customerDeposit'])
             ->orderBy('transaction_date')
             ->orderBy('id')
             ->get();
 
         $transactions = $bankStatement->transactions()
-            ->with(['contraAccount', 'journalEntry', 'reconciledPaymentModel'])
+            ->with(['contraAccount', 'journalEntry', 'reconciledPaymentModel', 'allocations.expense', 'allocations.invoicePayment.invoice', 'allocations.customerDeposit'])
             ->orderBy('transaction_date')
             ->orderBy('id')
             ->paginate($perPage)
@@ -470,7 +470,11 @@ class BankStatementController extends Controller
         // For AccountTransfers: a single transfer touches TWO bank accounts, so we only
         // exclude it for the bank account side that has already been reconciled.
         $usedInvoiceIds   = \App\Models\BankTransaction::where('reconciled_payment_type', \App\Models\InvoicePayment::class)
-                              ->whereNotNull('reconciled_payment_id')->pluck('reconciled_payment_id');
+                              ->whereNotNull('reconciled_payment_id')->pluck('reconciled_payment_id')
+                              ->merge(\App\Models\BankTransactionAllocation::whereNotNull('invoice_payment_id')->pluck('invoice_payment_id'));
+        $usedDepositIds   = \App\Models\BankTransaction::where('reconciled_payment_type', \App\Models\CustomerDeposit::class)
+                              ->whereNotNull('reconciled_payment_id')->pluck('reconciled_payment_id')
+                              ->merge(\App\Models\BankTransactionAllocation::whereNotNull('customer_deposit_id')->pluck('customer_deposit_id'));
         $usedSupplierIds  = \App\Models\BankTransaction::where('reconciled_payment_type', \App\Models\SupplierPayment::class)
                               ->whereNotNull('reconciled_payment_id')->pluck('reconciled_payment_id');
         // Only exclude a transfer if it was already reconciled from THIS bank account's statement.
@@ -513,7 +517,7 @@ class BankStatementController extends Controller
             }
 
             $matches = $query
-                ->orderByRaw('ABS(DATEDIFF(payment_date, ?))', [$date->toDateString()])
+                ->orderByRaw("ABS({$this->dayDiffSql('payment_date')})", [$date->toDateString()])
                 ->orderByRaw('ABS(amount - ?)', [$amount])
                 ->limit(15)
                 ->get();
@@ -529,6 +533,29 @@ class BankStatementController extends Controller
                     'description'    => ($pmt->invoice?->client?->company_name ?? $pmt->invoice?->client?->full_name ?? 'Unknown Client')
                                         . ' — Invoice ' . ($pmt->invoice?->invoice_number ?? '#'),
                     'invoice_number' => $pmt->invoice?->invoice_number ?? null,
+                ];
+            }
+
+            $depQuery = \App\Models\CustomerDeposit::with('client')
+                ->where('bank_account_id', $bankAccountId)->where('status', '!=', 'voided')
+                ->whereNotIn('id', $usedDepositIds);
+            if ($isSearch) {
+                $depQuery->where(fn ($w) => $w->where('deposit_number', 'like', "%{$q}%")->orWhere('reference', 'like', "%{$q}%")
+                    ->orWhereHas('client', fn ($c) => $c->where('company_name', 'like', "%{$q}%")->orWhere('full_name', 'like', "%{$q}%")));
+            } else {
+                $depQuery->whereBetween('received_date', [$date->copy()->subDays(7)->toDateString(), $date->copy()->addDays(7)->toDateString()])
+                    ->whereBetween('amount', [$amount - $tolerance, $amount + $tolerance]);
+            }
+            foreach ($depQuery->limit(15)->get() as $dep) {
+                $results[] = [
+                    'type'           => 'customer_deposit',
+                    'id'             => $dep->id,
+                    'date'           => $dep->received_date->format('d M Y'),
+                    'amount'         => (float) $dep->amount,
+                    'reference'      => $dep->reference ?: $dep->deposit_number,
+                    'method'         => 'Customer deposit',
+                    'description'    => ($dep->client?->display_name ?? 'Unknown Client') . ' — Deposit ' . $dep->deposit_number,
+                    'invoice_number' => null,
                 ];
             }
         }
@@ -555,7 +582,7 @@ class BankStatementController extends Controller
             }
 
             $matches = $query
-                ->orderByRaw('ABS(DATEDIFF(payment_date, ?))', [$date->toDateString()])
+                ->orderByRaw("ABS({$this->dayDiffSql('payment_date')})", [$date->toDateString()])
                 ->orderByRaw('ABS(amount - ?)', [$amount])
                 ->limit(15)
                 ->get();
@@ -598,7 +625,7 @@ class BankStatementController extends Controller
             }
 
             $expMatches = $query
-                ->orderByRaw('ABS(DATEDIFF(expense_date, ?))', [$date->toDateString()])
+                ->orderByRaw("ABS({$this->dayDiffSql('expense_date')})", [$date->toDateString()])
                 ->orderByRaw('ABS(total_amount - ?)', [$amount])
                 ->limit(15)
                 ->get();
@@ -659,7 +686,7 @@ class BankStatementController extends Controller
             }
 
             $matches = $query
-                ->orderByRaw('ABS(DATEDIFF(transfer_date, ?))', [$date->toDateString()])
+                ->orderByRaw("ABS({$this->dayDiffSql('transfer_date')})", [$date->toDateString()])
                 ->orderByRaw('ABS(COALESCE(to_amount, amount) - ?)', [$amount])
                 ->limit(10)
                 ->get();
@@ -683,6 +710,14 @@ class BankStatementController extends Controller
         return response()->json(['matches' => $results]);
     }
 
+    /** Day difference between a column and a bound date, portable across MySQL and SQLite. */
+    private function dayDiffSql(string $column): string
+    {
+        return DB::connection()->getDriverName() === 'sqlite'
+            ? "julianday({$column}) - julianday(?)"
+            : "DATEDIFF({$column}, ?)";
+    }
+
     // ── Reconcile a transaction against an existing payment ──────────
     public function reconcileTransaction(Request $request, BankStatement $bankStatement, BankTransaction $transaction)
     {
@@ -696,7 +731,7 @@ class BankStatementController extends Controller
         }
 
         $request->validate([
-            'payment_type' => 'required|in:invoice_payment,supplier_payment,account_transfer,expense',
+            'payment_type' => 'required|in:invoice_payment,supplier_payment,account_transfer,expense,customer_deposit',
             'payment_id'   => 'required|integer|min:1',
         ]);
 
@@ -779,6 +814,23 @@ class BankStatementController extends Controller
                 "Transaction reconciled → linked to Account Transfer {$transfer->reference}. No duplicate journal entry was created.");
         }
 
+        if ($request->payment_type === 'customer_deposit') {
+            $deposit = \App\Models\CustomerDeposit::findOrFail($request->payment_id);
+            if ($deposit->bank_account_id !== $bankStatement->bank_account_id || $deposit->status === 'voided') {
+                return back()->with('error', 'The selected deposit is not valid for this bank account.');
+            }
+            $taken = \App\Models\BankTransaction::where('reconciled_payment_type', \App\Models\CustomerDeposit::class)->where('reconciled_payment_id', $deposit->id)->exists()
+                || \App\Models\BankTransactionAllocation::where('customer_deposit_id', $deposit->id)->exists();
+            if ($taken) {
+                return back()->with('error', 'This deposit is already reconciled to another bank transaction.');
+            }
+            $transaction->update([
+                'status' => 'reconciled', 'reconciled_payment_type' => \App\Models\CustomerDeposit::class, 'reconciled_payment_id' => $deposit->id,
+                'reconciled_at' => now(), 'reconciled_by' => auth()->id(), 'journal_entry_id' => $deposit->journal_entry_id ?? $transaction->journal_entry_id,
+            ]);
+            return back()->with('success', "Transaction reconciled → linked to customer deposit {$deposit->deposit_number}. No duplicate journal entry was created.");
+        }
+
         $modelClass = $request->payment_type === 'invoice_payment'
             ? \App\Models\InvoicePayment::class
             : \App\Models\SupplierPayment::class;
@@ -811,11 +863,220 @@ class BankStatementController extends Controller
             "Transaction reconciled → linked to existing {$label}. No duplicate journal entry was created.");
     }
 
+    // ── Split one bank transaction across several expenses ───────────
+    public function expenseCandidates(Request $request, BankStatement $bankStatement, BankTransaction $transaction)
+    {
+        abort_if($transaction->bank_statement_id !== $bankStatement->id, 404);
+
+        $q = trim((string) $request->query('q', ''));
+
+        if ($transaction->type === 'credit') {
+            $used = \App\Models\BankTransaction::where('reconciled_payment_type', \App\Models\InvoicePayment::class)->pluck('reconciled_payment_id')
+                ->merge(\App\Models\BankTransactionAllocation::whereNotNull('invoice_payment_id')->pluck('invoice_payment_id'));
+            $usedDeps = \App\Models\BankTransaction::where('reconciled_payment_type', \App\Models\CustomerDeposit::class)->pluck('reconciled_payment_id')
+                ->merge(\App\Models\BankTransactionAllocation::whereNotNull('customer_deposit_id')->pluck('customer_deposit_id'));
+            $deposits = \App\Models\CustomerDeposit::with('client')
+                ->where('bank_account_id', $bankStatement->bank_account_id)->where('status', '!=', 'voided')
+                ->whereNotIn('id', $usedDeps)
+                ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x
+                    ->where('deposit_number', 'like', "%{$q}%")->orWhere('reference', 'like', "%{$q}%")->orWhere('amount', 'like', "%{$q}%")))
+                ->get();
+            $payments = \App\Models\InvoicePayment::with('invoice.client')
+                ->where('bank_account_id', $bankStatement->bank_account_id)->where('is_reversed', false)
+                ->whereNotIn('id', $used)
+                ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x
+                    ->where('receipt_number', 'like', "%{$q}%")->orWhere('reference', 'like', "%{$q}%")->orWhere('amount', 'like', "%{$q}%")
+                    ->orWhereHas('invoice', fn ($i) => $i->where('invoice_number', 'like', "%{$q}%"))))
+                ->get()
+                ->sortBy(fn ($p) => abs($p->payment_date->diffInDays($transaction->transaction_date)))
+                ->take(100);
+
+            $depItems = $deposits->map(fn ($d) => [
+                'id'          => 'd' . $d->id,
+                'number'      => $d->deposit_number,
+                'date'        => $d->received_date?->format('d M Y'),
+                'description' => ($d->client?->display_name ?? '') . ' · ' . ($d->reference ?: 'advance payment'),
+                'category'    => 'Customer deposit',
+                'outstanding' => round((float) $d->amount, 2),
+                'fixed'       => true,
+            ]);
+
+            return response()->json(['kind' => 'payment', 'expenses' => $depItems->concat($payments->map(fn ($p) => [
+                'id'          => $p->id,
+                'number'      => $p->receipt_number ?: ('PAY-' . $p->id),
+                'date'        => $p->payment_date?->format('d M Y'),
+                'description' => trim(($p->invoice?->client?->display_name ?? '') . ' · ' . ($p->invoice?->invoice_number ?? '')),
+                'category'    => 'Customer payment',
+                'outstanding' => round((float) $p->amount, 2),
+                'fixed'       => true,
+            ]))->values()]);
+        }
+
+        $expenses = \App\Models\Expense::with('category')
+            ->where('bank_account_id', $bankStatement->bank_account_id)
+            ->whereColumn('amount_reconciled', '<', 'total_amount')
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x
+                ->where('expense_number', 'like', "%{$q}%")->orWhere('description', 'like', "%{$q}%")->orWhere('reference', 'like', "%{$q}%")
+                ->orWhere('total_amount', 'like', "%{$q}%")))
+            ->get()
+            ->sortBy(fn ($e) => abs($e->expense_date->diffInDays($transaction->transaction_date)))
+            ->take(100);
+
+        return response()->json(['expenses' => $expenses->map(fn ($e) => [
+            'id'          => $e->id,
+            'number'      => $e->expense_number,
+            'date'        => $e->expense_date?->format('d M Y'),
+            'description' => $e->description,
+            'category'    => $e->category?->name,
+            'outstanding' => round((float) $e->total_amount - (float) $e->amount_reconciled, 2),
+        ])->values()]);
+    }
+
+    public function reconcileSplit(Request $request, BankStatement $bankStatement, BankTransaction $transaction)
+    {
+        abort_if($transaction->bank_statement_id !== $bankStatement->id, 404);
+
+        if (! in_array($transaction->status, ['pending', 'ignored'])) {
+            return back()->with('error', 'Only pending transactions can be reconciled.');
+        }
+
+        $data = $request->validate([
+            'allocations'   => 'required|array|min:1',
+            'allocations.*' => 'nullable|numeric|min:0',
+        ]);
+
+        $allocs = collect($data['allocations'])->map(fn ($v) => round((float) $v, 2))->filter(fn ($v) => $v > 0);
+        if ($allocs->isEmpty()) return back()->with('error', 'Enter an amount for at least one expense.');
+
+        $total = round((float) $transaction->amount, 2);
+        if ($transaction->type === 'credit') {
+            return $this->reconcileCreditSplit($allocs, $transaction, $bankStatement, $total);
+        }
+        if (abs($allocs->sum() - $total) > 0.01) {
+            return back()->with('error', sprintf('The amounts you allocated (%s) must add up to the bank transaction (%s).',
+                number_format($allocs->sum(), 2), number_format($total, 2)));
+        }
+
+        try {
+            DB::transaction(function () use ($allocs, $transaction, $bankStatement) {
+                $expenses = \App\Models\Expense::whereIn('id', $allocs->keys())->lockForUpdate()->get()->keyBy('id');
+
+                foreach ($allocs as $expenseId => $amount) {
+                    $e = $expenses->get($expenseId);
+                    if (! $e) throw new \RuntimeException('Expense not found.');
+                    if ($e->bank_account_id !== $bankStatement->bank_account_id) {
+                        throw new \RuntimeException("{$e->expense_number} belongs to a different bank account.");
+                    }
+                    $outstanding = round((float) $e->total_amount - (float) $e->amount_reconciled, 2);
+                    if ($amount > $outstanding + 0.01) {
+                        throw new \RuntimeException(sprintf('%s only has %s left to reconcile (you entered %s).',
+                            $e->expense_number, number_format($outstanding, 2), number_format($amount, 2)));
+                    }
+                }
+
+                foreach ($allocs as $expenseId => $amount) {
+                    $e   = $expenses->get($expenseId);
+                    $new = round((float) $e->amount_reconciled + $amount, 2);
+                    $full = $new >= (float) $e->total_amount;
+
+                    $transaction->allocations()->create(['expense_id' => $e->id, 'amount' => $amount]);
+                    $e->update([
+                        'amount_reconciled'  => $new,
+                        'bank_reconciled_at' => $full ? now() : $e->bank_reconciled_at,
+                        'bank_reconciled_by' => $full ? auth()->id() : $e->bank_reconciled_by,
+                    ]);
+                }
+
+                $transaction->update([
+                    'status'                  => 'reconciled',
+                    'reconciled_payment_type' => null,
+                    'reconciled_payment_id'   => null,
+                    'reconciled_at'           => now(),
+                    'reconciled_by'           => auth()->id(),
+                ]);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Transaction reconciled across {$allocs->count()} expense(s). No duplicate journal entries were created.");
+    }
+
+    /** One bank credit covering several customer payments (each taken at its full amount). */
+    private function reconcileCreditSplit($allocs, BankTransaction $transaction, BankStatement $bankStatement, float $total)
+    {
+        try {
+            DB::transaction(function () use ($allocs, $transaction, $bankStatement, $total) {
+                $depIds = $allocs->keys()->filter(fn ($k) => str_starts_with((string) $k, 'd'))->map(fn ($k) => (int) substr($k, 1))->values();
+                $payIds = $allocs->keys()->reject(fn ($k) => str_starts_with((string) $k, 'd'))->values();
+                $deposits = \App\Models\CustomerDeposit::whereIn('id', $depIds)->lockForUpdate()->get()->keyBy('id');
+                $takenDeps = \App\Models\BankTransaction::where('reconciled_payment_type', \App\Models\CustomerDeposit::class)->pluck('reconciled_payment_id')
+                    ->merge(\App\Models\BankTransactionAllocation::whereNotNull('customer_deposit_id')->pluck('customer_deposit_id'));
+                $payments = \App\Models\InvoicePayment::whereIn('id', $payIds)->lockForUpdate()->get()->keyBy('id');
+                $taken = \App\Models\BankTransaction::where('reconciled_payment_type', \App\Models\InvoicePayment::class)->pluck('reconciled_payment_id')
+                    ->merge(\App\Models\BankTransactionAllocation::whereNotNull('invoice_payment_id')->pluck('invoice_payment_id'));
+
+                $sum = 0;
+                foreach ($depIds as $id) {
+                    $d = $deposits->get($id);
+                    if (! $d || $d->status === 'voided') throw new \RuntimeException('Customer deposit not found or voided.');
+                    if ($d->bank_account_id !== $bankStatement->bank_account_id) throw new \RuntimeException('A selected deposit belongs to a different bank account.');
+                    if ($takenDeps->contains($d->id)) throw new \RuntimeException("{$d->deposit_number} is already reconciled.");
+                    $sum += (float) $d->amount;
+                }
+                foreach ($payIds as $id) {
+                    $p = $payments->get($id);
+                    if (! $p || $p->is_reversed) throw new \RuntimeException('Customer payment not found or reversed.');
+                    if ($p->bank_account_id !== $bankStatement->bank_account_id) throw new \RuntimeException('A selected payment belongs to a different bank account.');
+                    if ($taken->contains($p->id)) throw new \RuntimeException(($p->receipt_number ?: "PAY-{$p->id}") . ' is already reconciled.');
+                    $sum += (float) $p->amount;
+                }
+                if (abs($sum - $total) > 0.01) {
+                    throw new \RuntimeException(sprintf('The selected payments (%s) must add up to the bank credit (%s).', number_format($sum, 2), number_format($total, 2)));
+                }
+
+                foreach ($payments as $p) {
+                    $transaction->allocations()->create(['invoice_payment_id' => $p->id, 'amount' => $p->amount]);
+                }
+                foreach ($deposits as $d) {
+                    $transaction->allocations()->create(['customer_deposit_id' => $d->id, 'amount' => $d->amount]);
+                }
+                $transaction->update([
+                    'status' => 'reconciled', 'reconciled_payment_type' => null, 'reconciled_payment_id' => null,
+                    'reconciled_at' => now(), 'reconciled_by' => auth()->id(),
+                ]);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Bank credit reconciled across ' . $allocs->count() . ' customer payment(s)/deposit(s).');
+    }
+
     // ── Un-reconcile a transaction → reset to pending ────────────────
     public function unreconcileTransaction(BankStatement $bankStatement, BankTransaction $transaction)
     {
         abort_if($transaction->bank_statement_id !== $bankStatement->id, 404);
         abort_if($transaction->status !== 'reconciled', 422, 'Transaction is not reconciled.');
+
+        // Split reconciliation: give each expense its slice back.
+        $slices = $transaction->allocations()->with('expense')->get();
+        if ($slices->isNotEmpty()) {
+            DB::transaction(function () use ($slices, $transaction) {
+                foreach ($slices as $slice) {
+                    $expense = $slice->expense;
+                    if (! $expense) continue;
+                    $left = max(0, round((float) $expense->amount_reconciled - (float) $slice->amount, 2));
+                    $hasOther = $left > 0;
+                    $expense->update([
+                        'amount_reconciled'  => $left,
+                        'bank_reconciled_at' => $hasOther && $left >= (float) $expense->total_amount ? $expense->bank_reconciled_at : null,
+                        'bank_reconciled_by' => $hasOther && $left >= (float) $expense->total_amount ? $expense->bank_reconciled_by : null,
+                    ]);
+                }
+                $transaction->allocations()->delete();
+            });
+        }
 
         // If this was reconciled against an expense, subtract the amount and conditionally
         // clear the bank-confirmed flag (only when no reconciliations remain).

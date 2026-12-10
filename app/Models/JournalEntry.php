@@ -11,7 +11,7 @@ class JournalEntry extends Model
     protected $fillable = [
         'entry_number', 'entry_date', 'description', 'reference',
         'source_type', 'source_id', 'status', 'is_reversed',
-        'reversed_by_id', 'notes', 'created_by', 'posted_at',
+        'reversed_by_id', 'notes', 'created_by', 'posted_at', 'posted_by',
     ];
 
     protected $casts = [
@@ -24,7 +24,15 @@ class JournalEntry extends Model
     {
         parent::boot();
 
+        static::deleting(function ($je) {
+            if ($je->status === 'posted') {
+                AccountingPeriod::assertOpen($je->entry_date);
+            }
+        });
+
         static::creating(function ($je) {
+            AccountingPeriod::assertOpen($je->entry_date);
+
             if (empty($je->entry_number)) {
                 $je->entry_number = static::generateEntryNumber();
             }
@@ -74,6 +82,8 @@ class JournalEntry extends Model
     {
         if ($this->status === 'posted') return true;
         if (!$this->isBalanced()) return false;
+
+        AccountingPeriod::assertOpen($this->entry_date);
 
         \DB::transaction(function () {
             foreach ($this->lines()->with('account')->get() as $line) {
@@ -156,8 +166,15 @@ class JournalEntry extends Model
             'expense'        => 'Expense',
             'cash_request'   => 'Cash Request',
             'credit_note'    => 'Credit Note',
+            'debit_note'     => 'Debit Note',
+            'customer_deposit' => 'Customer Deposit',
             'supplier_payment' => 'Supplier Payment',
             'manual'         => 'Manual Entry',
+            'year_end_close' => 'Year-End Close',
+            'opening_balance' => 'Opening Balance',
+            'depreciation'   => 'Depreciation',
+            'tax_settlement' => 'Tax Settlement',
+            'owner_equity'   => 'Owner Capital / Drawings',
             default          => $this->source_type ? ucfirst(str_replace('_', ' ', $this->source_type)) : 'Manual',
         };
     }

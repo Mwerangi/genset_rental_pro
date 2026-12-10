@@ -19,10 +19,14 @@
             <a href="{{ route('admin.accounting.journal-entries.edit', $journalEntry) }}"
                class="px-4 py-2 border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50">Edit</a>
             @endpermission
+            @if($requireApproval && (int) $journalEntry->created_by === (int) auth()->id())
+            <span class="px-4 py-2 bg-amber-50 border border-amber-200 text-amber-700 rounded-lg text-sm">Awaiting approval by another user</span>
+            @else
             <form method="POST" action="{{ route('admin.accounting.journal-entries.post', $journalEntry) }}">
                 @csrf
-                <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700">Post Entry</button>
+                <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700">{{ $requireApproval ? 'Approve & Post' : 'Post Entry' }}</button>
             </form>
+            @endif
             @permission('delete_journal_entries')
             <button onclick="document.getElementById('deleteModal').classList.remove('hidden')"
                     class="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-medium hover:bg-red-50">Delete</button>
@@ -69,6 +73,7 @@
         <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
             <p class="text-xs text-gray-500 uppercase font-semibold">Created By</p>
             <p class="mt-1 font-semibold text-gray-900">{{ $journalEntry->createdBy?->name ?? 'System' }}</p>
+            @if($postedBy)<p class="text-xs text-gray-500 mt-0.5">Approved &amp; posted by {{ $postedBy->name }}</p>@endif
         </div>
     </div>
 

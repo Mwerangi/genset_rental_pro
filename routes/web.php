@@ -26,6 +26,17 @@ use App\Http\Controllers\Admin\SupplierPaymentController;
 use App\Http\Controllers\Admin\CashRequestController;
 use App\Http\Controllers\Admin\CreditNoteController;
 use App\Http\Controllers\Admin\TaxReportController;
+use App\Http\Controllers\Admin\BudgetController;
+use App\Http\Controllers\Admin\EquityController;
+use App\Http\Controllers\Admin\FiscalPeriodController;
+use App\Http\Controllers\Admin\FixedAssetController;
+use App\Http\Controllers\Admin\DebitNoteController;
+use App\Http\Controllers\Admin\CustomerDepositController;
+use App\Http\Controllers\Admin\RecurringEntryController;
+use App\Http\Controllers\Admin\TaxSettlementController;
+use App\Http\Controllers\Admin\CashFlowController;
+use App\Http\Controllers\Admin\BankReconciliationReportController;
+use App\Http\Controllers\Admin\OpeningBalanceController;
 use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\AuditTrailController;
@@ -359,7 +370,77 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         Route::post('/accounting/bank-statements/{bankStatement}/transactions/{transaction}/update', [BankStatementController::class, 'updateTransaction'])->name('accounting.bank-statements.transactions.update');
         Route::get('/accounting/bank-statements/{bankStatement}/transactions/{transaction}/suggest-matches', [BankStatementController::class, 'suggestMatches'])->name('accounting.bank-statements.transactions.suggest-matches');
         Route::post('/accounting/bank-statements/{bankStatement}/transactions/{transaction}/reconcile', [BankStatementController::class, 'reconcileTransaction'])->name('accounting.bank-statements.transactions.reconcile');
+        Route::get('/accounting/bank-statements/{bankStatement}/transactions/{transaction}/expense-candidates', [BankStatementController::class, 'expenseCandidates'])->name('accounting.bank-statements.transactions.expense-candidates');
+        Route::post('/accounting/bank-statements/{bankStatement}/transactions/{transaction}/reconcile-split', [BankStatementController::class, 'reconcileSplit'])->name('accounting.bank-statements.transactions.reconcile-split');
         Route::post('/accounting/bank-statements/{bankStatement}/transactions/{transaction}/unreconcile', [BankStatementController::class, 'unreconcileTransaction'])->name('accounting.bank-statements.transactions.unreconcile');
+    });
+
+    // Fiscal Years & Periods
+    Route::middleware('permission:view_accounting')->group(function () {
+        Route::get('/accounting/fiscal-periods', [FiscalPeriodController::class, 'index'])->name('accounting.fiscal-periods.index');
+        Route::middleware('permission:manage_fiscal_periods')->group(function () {
+            Route::post('/accounting/fiscal-periods/years', [FiscalPeriodController::class, 'storeYear'])->name('accounting.fiscal-periods.years.store');
+            Route::get('/accounting/fiscal-periods/years/{fiscalYear}/close', [FiscalPeriodController::class, 'closeYearPreview'])->name('accounting.fiscal-periods.years.close-preview');
+            Route::post('/accounting/fiscal-periods/years/{fiscalYear}/close', [FiscalPeriodController::class, 'closeYear'])->name('accounting.fiscal-periods.years.close');
+            Route::post('/accounting/fiscal-periods/years/{fiscalYear}/reopen', [FiscalPeriodController::class, 'reopenYear'])->name('accounting.fiscal-periods.years.reopen');
+            Route::get('/accounting/opening-balances', [OpeningBalanceController::class, 'index'])->name('accounting.opening-balances.index');
+            Route::post('/accounting/opening-balances', [OpeningBalanceController::class, 'store'])->name('accounting.opening-balances.store');
+            Route::post('/accounting/fiscal-periods/{period}/close', [FiscalPeriodController::class, 'closePeriod'])->name('accounting.fiscal-periods.close');
+            Route::post('/accounting/fiscal-periods/{period}/reopen', [FiscalPeriodController::class, 'reopenPeriod'])->name('accounting.fiscal-periods.reopen');
+        });
+    });
+
+    // Debit Notes
+    Route::middleware('permission:view_credit_notes')->group(function () {
+        Route::get('/accounting/debit-notes', [DebitNoteController::class, 'index'])->name('accounting.debit-notes.index');
+        Route::middleware('permission:create_credit_notes')->group(function () {
+            Route::get('/accounting/debit-notes/create', [DebitNoteController::class, 'create'])->name('accounting.debit-notes.create');
+            Route::post('/accounting/debit-notes', [DebitNoteController::class, 'store'])->name('accounting.debit-notes.store');
+        });
+        Route::get('/accounting/debit-notes/{debitNote}', [DebitNoteController::class, 'show'])->name('accounting.debit-notes.show');
+        Route::post('/accounting/debit-notes/{debitNote}/issue', [DebitNoteController::class, 'issue'])->middleware('permission:issue_credit_notes')->name('accounting.debit-notes.issue');
+        Route::post('/accounting/debit-notes/{debitNote}/void', [DebitNoteController::class, 'void'])->middleware('permission:void_credit_notes')->name('accounting.debit-notes.void');
+    });
+
+    // Customer Deposits
+    Route::middleware('permission:view_accounting')->group(function () {
+        Route::get('/accounting/customer-deposits', [CustomerDepositController::class, 'index'])->name('accounting.customer-deposits.index');
+        Route::middleware('permission:manage_accounts')->group(function () {
+            Route::get('/accounting/customer-deposits/create', [CustomerDepositController::class, 'create'])->name('accounting.customer-deposits.create');
+            Route::post('/accounting/customer-deposits', [CustomerDepositController::class, 'store'])->name('accounting.customer-deposits.store');
+            Route::post('/accounting/customer-deposits/{customerDeposit}/apply', [CustomerDepositController::class, 'apply'])->name('accounting.customer-deposits.apply');
+            Route::post('/accounting/customer-deposits/{customerDeposit}/refund', [CustomerDepositController::class, 'refund'])->name('accounting.customer-deposits.refund');
+            Route::post('/accounting/customer-deposits/{customerDeposit}/void', [CustomerDepositController::class, 'void'])->name('accounting.customer-deposits.void');
+        });
+        Route::get('/accounting/customer-deposits/{customerDeposit}', [CustomerDepositController::class, 'show'])->name('accounting.customer-deposits.show');
+    });
+
+    // Fixed Assets & Depreciation
+    Route::middleware('permission:view_accounting')->group(function () {
+        Route::get('/accounting/fixed-assets', [FixedAssetController::class, 'index'])->name('accounting.fixed-assets.index');
+        Route::middleware('permission:manage_accounts')->group(function () {
+            Route::get('/accounting/fixed-assets/create', [FixedAssetController::class, 'create'])->name('accounting.fixed-assets.create');
+            Route::post('/accounting/fixed-assets', [FixedAssetController::class, 'store'])->name('accounting.fixed-assets.store');
+            Route::post('/accounting/fixed-assets/run-depreciation', [FixedAssetController::class, 'run'])->name('accounting.fixed-assets.run');
+        });
+        Route::get('/accounting/fixed-assets/{fixedAsset}', [FixedAssetController::class, 'show'])->name('accounting.fixed-assets.show');
+    });
+
+    // Accruals, Prepayments & Recurring Entries
+    Route::middleware('permission:view_accounting')->group(function () {
+        Route::get('/accounting/recurring-entries', [RecurringEntryController::class, 'index'])->name('accounting.recurring-entries.index');
+        Route::middleware('permission:manage_accounts')->group(function () {
+            Route::post('/accounting/recurring-entries', [RecurringEntryController::class, 'store'])->name('accounting.recurring-entries.store');
+            Route::post('/accounting/recurring-entries/prepayment', [RecurringEntryController::class, 'storePrepayment'])->name('accounting.recurring-entries.prepayment');
+            Route::post('/accounting/recurring-entries/run', [RecurringEntryController::class, 'run'])->name('accounting.recurring-entries.run');
+            Route::post('/accounting/recurring-entries/{template}/toggle', [RecurringEntryController::class, 'toggle'])->name('accounting.recurring-entries.toggle');
+        });
+    });
+
+    // VAT & WHT Settlement
+    Route::middleware('permission:view_accounting')->group(function () {
+        Route::get('/accounting/tax-settlements', [TaxSettlementController::class, 'index'])->name('accounting.tax-settlements.index');
+        Route::post('/accounting/tax-settlements', [TaxSettlementController::class, 'store'])->middleware('permission:manage_accounts')->name('accounting.tax-settlements.store');
     });
 
     // Journal Entries
@@ -371,6 +452,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
             Route::get('/accounting/journal-entries/create', [JournalEntryController::class, 'create'])->name('accounting.journal-entries.create');
             Route::post('/accounting/journal-entries', [JournalEntryController::class, 'store'])->name('accounting.journal-entries.store');
         });
+        Route::post('/accounting/journal-entries/approval-setting', [JournalEntryController::class, 'toggleApproval'])->middleware('permission:manage_accounts')->name('accounting.journal-entries.approval-setting');
         Route::get('/accounting/journal-entries/{journalEntry}', [JournalEntryController::class, 'show'])->name('accounting.journal-entries.show');
         Route::middleware('permission:post_journal_entries')->group(function () {
             Route::post('/accounting/journal-entries/{journalEntry}/post', [JournalEntryController::class, 'post'])->name('accounting.journal-entries.post');
@@ -461,11 +543,11 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     // Credit Notes
     Route::middleware('permission:view_credit_notes')->group(function () {
         Route::get('/accounting/credit-notes', [CreditNoteController::class, 'index'])->name('accounting.credit-notes.index');
-        Route::get('/accounting/credit-notes/{creditNote}', [CreditNoteController::class, 'show'])->name('accounting.credit-notes.show');
         Route::middleware('permission:create_credit_notes')->group(function () {
             Route::get('/accounting/credit-notes/create', [CreditNoteController::class, 'create'])->name('accounting.credit-notes.create');
             Route::post('/accounting/credit-notes', [CreditNoteController::class, 'store'])->name('accounting.credit-notes.store');
         });
+        Route::get('/accounting/credit-notes/{creditNote}', [CreditNoteController::class, 'show'])->name('accounting.credit-notes.show');
         Route::middleware('permission:issue_credit_notes')->group(function () {
             Route::post('/accounting/credit-notes/{creditNote}/issue', [CreditNoteController::class, 'issue'])->name('accounting.credit-notes.issue');
         });
@@ -507,6 +589,14 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         Route::get('/accounting/tax-reports/trial-balance', [TaxReportController::class, 'trialBalance'])->name('accounting.tax-reports.trial-balance');
         Route::get('/accounting/reports/profit-loss', [ReportsController::class, 'profitLoss'])->name('accounting.reports.profit-loss');
         Route::get('/accounting/reports/balance-sheet', [ReportsController::class, 'balanceSheet'])->name('accounting.reports.balance-sheet');
+        Route::get('/accounting/reports/equity-statement', [EquityController::class, 'index'])->name('accounting.reports.equity-statement');
+        Route::post('/accounting/owner-equity', [EquityController::class, 'store'])->middleware('permission:manage_accounts')->name('accounting.owner-equity.store');
+        Route::get('/accounting/reports/budget-vs-actual', [BudgetController::class, 'index'])->name('accounting.budgets.index');
+        Route::get('/accounting/budgets/edit', [BudgetController::class, 'edit'])->middleware('permission:manage_accounts')->name('accounting.budgets.edit');
+        Route::post('/accounting/budgets', [BudgetController::class, 'update'])->middleware('permission:manage_accounts')->name('accounting.budgets.update');
+        Route::get('/accounting/reports/bank-reconciliation', [BankReconciliationReportController::class, 'index'])->name('accounting.reports.bank-reconciliation');
+        Route::get('/accounting/reports/cash-flow', [CashFlowController::class, 'index'])->name('accounting.reports.cash-flow');
+        Route::get('/accounting/reports/cash-flow/export', [CashFlowController::class, 'export'])->name('accounting.reports.cash-flow.export');
         Route::get('/accounting/reports/aging', [ReportsController::class, 'aging'])->name('accounting.reports.aging');
         Route::get('/accounting/reports/statement', [ReportsController::class, 'statement'])->name('accounting.reports.statement');
         Route::get('/accounting/reports/statement/pdf', [ReportsController::class, 'statementPdf'])->name('accounting.reports.statement.pdf');

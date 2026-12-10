@@ -12,25 +12,24 @@
             <h1 class="text-2xl font-bold text-gray-900 mt-2">{{ $creditNote->cn_number }}</h1>
             <div class="flex items-center gap-3 mt-1">
                 <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium {{ $statusStyle }}">{{ ucfirst($creditNote->status) }}</span>
-                <span class="text-sm text-gray-500">{{ $creditNote->client?->name }}</span>
+                <span class="text-sm text-gray-500">{{ $creditNote->client?->display_name }}</span>
             </div>
         </div>
         <div class="flex gap-2">
+            @if($creditNote->status === 'draft')
             @permission('issue_credit_notes')
-            <form method="POST" action="{{ route('admin.accounting.credit-notes.issue', $creditNote) }}">
+            <form method="POST" action="{{ route('admin.accounting.credit-notes.issue', $creditNote) }}" data-confirm-title="Issue credit note?" data-confirm-text="A journal entry will be created and posted to the ledger." data-confirm-button="Issue" data-confirm-color="#2563eb">
                 @csrf
-                <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
-                        onclick="return confirm('Issue this credit note? A journal entry will be created and posted.')">
+                <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
                     Issue Credit Note
                 </button>
             </form>
             @endpermission
-            @elseif($creditNote->status === 'issued')
+            @elseif(in_array($creditNote->status, ['issued', 'applied']))
             @permission('void_credit_notes')
-            <form method="POST" action="{{ route('admin.accounting.credit-notes.void', $creditNote) }}">
+            <form method="POST" action="{{ route('admin.accounting.credit-notes.void', $creditNote) }}" data-confirm-title="Void credit note?" data-confirm-text="The journal entry will be reversed." data-confirm-button="Void" data-confirm-color="#dc2626">
                 @csrf
-                <button type="submit" class="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-medium hover:bg-red-50"
-                        onclick="return confirm('Void this credit note? The journal entry will be reversed.')">
+                <button type="submit" class="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-medium hover:bg-red-50">
                     Void
                 </button>
             </form>
@@ -48,8 +47,8 @@
             <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-5">
                 <p class="text-sm font-semibold text-gray-700 mb-3">Credit Note Details</p>
                 <dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-                    <dt class="text-gray-500">Issue Date</dt><dd class="font-medium text-gray-900">{{ $creditNote->issue_date->format('d M Y') }}</dd>
-                    <dt class="text-gray-500">Client</dt><dd class="text-gray-900">{{ $creditNote->client?->name }}</dd>
+                    <dt class="text-gray-500">Issue Date</dt><dd class="font-medium text-gray-900">{{ $creditNote->issued_date->format('d M Y') }}</dd>
+                    <dt class="text-gray-500">Client</dt><dd class="text-gray-900">{{ $creditNote->client?->display_name }}</dd>
                     @if($creditNote->invoice)
                     <dt class="text-gray-500">Invoice</dt>
                     <dd><span class="font-mono text-sm text-blue-600">{{ $creditNote->invoice->invoice_number }}</span></dd>
@@ -112,4 +111,5 @@
             </div>
         </div>
     </div>
+
 </x-admin-layout>

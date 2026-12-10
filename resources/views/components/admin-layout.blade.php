@@ -365,6 +365,16 @@
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>Credit Notes
                             </a>
                             @endpermission
+                            @permission('view_accounting', 'view_credit_notes')
+                            <a href="{{ route('admin.accounting.debit-notes.index') }}" class="{{ request()->routeIs('admin.accounting.debit-notes.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>Debit Notes
+                            </a>
+                            @endpermission
+                            @permission('view_accounting')
+                            <a href="{{ route('admin.accounting.customer-deposits.index') }}" class="{{ request()->routeIs('admin.accounting.customer-deposits.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>Customer Deposits
+                            </a>
+                            @endpermission
                             @permission('view_accounting', 'view_journal_entries')
                             <a href="{{ route('admin.accounting.journal-entries.index') }}" class="{{ request()->routeIs('admin.accounting.journal-entries.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>Journal Entries
@@ -377,10 +387,18 @@
                             <div class="nav-divider my-0.5 border-t border-gray-100"></div>
                             <p class="nav-section text-[10px] font-bold uppercase tracking-widest text-gray-400">Reports &amp; Setup</p>
                             <a href="{{ route('admin.accounting.tax-reports.vat') }}" class="{{ request()->routeIs('admin.accounting.tax-reports.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Tax Reports</a>
+                            <a href="{{ route('admin.accounting.reports.bank-reconciliation') }}" class="{{ request()->routeIs('admin.accounting.reports.bank-reconciliation') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Bank Reconciliation</a>
+                            <a href="{{ route('admin.accounting.reports.cash-flow') }}" class="{{ request()->routeIs('admin.accounting.reports.cash-flow*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Cash Flow Statement</a>
+                            <a href="{{ route('admin.accounting.reports.equity-statement') }}" class="{{ request()->routeIs('admin.accounting.reports.equity-statement*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Changes in Equity</a>
+                            <a href="{{ route('admin.accounting.budgets.index') }}" class="{{ request()->routeIs('admin.accounting.budgets.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Budget vs Actual</a>
                             <a href="{{ route('admin.accounting.reports.aging') }}" class="{{ request()->routeIs('admin.accounting.reports.aging') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Aging Report</a>
                             <a href="{{ route('admin.accounting.reports.statement') }}" class="{{ request()->routeIs('admin.accounting.reports.statement') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Statement of Accounts</a>
                             <a href="{{ route('admin.accounting.reports.payables') }}" class="{{ request()->routeIs('admin.accounting.reports.payables') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Payables Register</a>
                             <a href="{{ route('admin.accounting.accounts.index') }}" class="{{ request()->routeIs('admin.accounting.accounts.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Chart of Accounts</a>
+                            <a href="{{ route('admin.accounting.fiscal-periods.index') }}" class="{{ request()->routeIs('admin.accounting.fiscal-periods.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Fiscal Periods</a>
+                            <a href="{{ route('admin.accounting.fixed-assets.index') }}" class="{{ request()->routeIs('admin.accounting.fixed-assets.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Fixed Assets</a>
+                            <a href="{{ route('admin.accounting.recurring-entries.index') }}" class="{{ request()->routeIs('admin.accounting.recurring-entries.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Accruals &amp; Recurring</a>
+                            <a href="{{ route('admin.accounting.tax-settlements.index') }}" class="{{ request()->routeIs('admin.accounting.tax-settlements.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">VAT &amp; WHT Settlement</a>
                             <a href="{{ route('admin.accounting.bank-accounts.index') }}" class="{{ request()->routeIs('admin.accounting.bank-accounts.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Cash &amp; Bank Accounts</a>
                             @endpermission
                         </div>
@@ -623,6 +641,41 @@
         @if(session('info'))
             <script>document.addEventListener('DOMContentLoaded', () => toast.info(@js(session('info'))))</script>
         @endif
+
+        <div id="confirmModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10000;align-items:center;justify-content:center;">
+            <div style="background:#fff;border-radius:12px;padding:24px;width:100%;max-width:420px;box-shadow:0 20px 40px rgba(0,0,0,.2);">
+                <h3 id="confirmTitle" style="font-size:18px;font-weight:600;color:#111827;margin:0 0 8px;"></h3>
+                <p id="confirmText" style="font-size:14px;color:#4b5563;margin:0 0 20px;"></p>
+                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="button" id="confirmCancel" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:8px;background:#fff;font-size:14px;cursor:pointer;">Cancel</button>
+                    <button type="button" id="confirmOk" style="padding:8px 16px;border:0;border-radius:8px;color:#fff;font-size:14px;font-weight:500;cursor:pointer;"></button>
+                </div>
+            </div>
+        </div>
+        <script>
+            // Any <form data-confirm-title="…" data-confirm-text="…" data-confirm-button="…" data-confirm-color="#hex"> asks first.
+            (function () {
+                const modal = document.getElementById('confirmModal');
+                let pending = null;
+                const close = () => { modal.style.display = 'none'; pending = null; };
+                document.addEventListener('submit', function (e) {
+                    const f = e.target;
+                    if (!f.dataset || !f.dataset.confirmTitle || f.dataset.confirmed) return;
+                    e.preventDefault();
+                    pending = f;
+                    document.getElementById('confirmTitle').textContent = f.dataset.confirmTitle;
+                    document.getElementById('confirmText').textContent = f.dataset.confirmText || '';
+                    const ok = document.getElementById('confirmOk');
+                    ok.textContent = f.dataset.confirmButton || 'Confirm';
+                    ok.style.background = f.dataset.confirmColor || '#2563eb';
+                    modal.style.display = 'flex';
+                });
+                document.getElementById('confirmOk').addEventListener('click', () => { const f = pending; close(); if (f) { f.dataset.confirmed = '1'; f.submit(); } });
+                document.getElementById('confirmCancel').addEventListener('click', close);
+                modal.addEventListener('click', e => { if (e.target === modal) close(); });
+                document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+            })();
+        </script>
         @stack('scripts')
 
         <script>
@@ -675,7 +728,9 @@
                 });
 
                 // Show loader on form submits (real navigation — pagehide will follow)
-                document.addEventListener('submit', function () {
+                document.addEventListener('submit', function (e) {
+                    // Skip submits cancelled by a handler (e.g. confirmation modals, AJAX forms)
+                    if (e.defaultPrevented) return;
                     showLoader();
                 });
             })();
