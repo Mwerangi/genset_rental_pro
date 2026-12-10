@@ -314,7 +314,8 @@
                         </button>
                         <div x-show="open" @click.away="open = false" x-cloak
                              x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
-                             class="nav-dd absolute top-full left-1/2 -translate-x-1/2 mt-1 w-64 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50">
+                             class="nav-dd absolute top-full left-1/2 -translate-x-1/2 mt-1 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50 grid grid-cols-2 gap-x-2" style="width: 32rem">
+                            <div>
                             <p class="nav-section text-[10px] font-bold uppercase tracking-widest text-gray-400">Operations</p>
                             {{-- Invoices sub-dropdown --}}
                             @permission('view_invoices')
@@ -385,7 +386,15 @@
                             @endpermission
                             @permission('view_accounting')
                             <div class="nav-divider my-0.5 border-t border-gray-100"></div>
-                            <p class="nav-section text-[10px] font-bold uppercase tracking-widest text-gray-400">Reports &amp; Setup</p>
+                            <p class="nav-section text-[10px] font-bold uppercase tracking-widest text-gray-400">Setup &amp; Controls</p>
+                            <a href="{{ route('admin.accounting.accounts.index') }}" class="{{ request()->routeIs('admin.accounting.accounts.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Chart of Accounts</a>
+                            <a href="{{ route('admin.accounting.bank-accounts.index') }}" class="{{ request()->routeIs('admin.accounting.bank-accounts.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Cash &amp; Bank Accounts</a>
+                            <a href="{{ route('admin.accounting.fiscal-periods.index') }}" class="{{ request()->routeIs('admin.accounting.fiscal-periods.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Fiscal Periods</a>
+                            @endpermission
+                            </div>
+                            <div class="border-l border-gray-100">
+                            @permission('view_accounting')
+                            <p class="nav-section text-[10px] font-bold uppercase tracking-widest text-gray-400">Reports</p>
                             <a href="{{ route('admin.accounting.tax-reports.vat') }}" class="{{ request()->routeIs('admin.accounting.tax-reports.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Tax Reports</a>
                             <a href="{{ route('admin.accounting.reports.bank-reconciliation') }}" class="{{ request()->routeIs('admin.accounting.reports.bank-reconciliation') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Bank Reconciliation</a>
                             <a href="{{ route('admin.accounting.reports.annual') }}" class="{{ request()->routeIs('admin.accounting.reports.annual*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm font-semibold">Annual Financial Statements</a>
@@ -395,13 +404,13 @@
                             <a href="{{ route('admin.accounting.reports.aging') }}" class="{{ request()->routeIs('admin.accounting.reports.aging') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Aging Report</a>
                             <a href="{{ route('admin.accounting.reports.statement') }}" class="{{ request()->routeIs('admin.accounting.reports.statement') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Statement of Accounts</a>
                             <a href="{{ route('admin.accounting.reports.payables') }}" class="{{ request()->routeIs('admin.accounting.reports.payables') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Payables Register</a>
-                            <a href="{{ route('admin.accounting.accounts.index') }}" class="{{ request()->routeIs('admin.accounting.accounts.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Chart of Accounts</a>
-                            <a href="{{ route('admin.accounting.fiscal-periods.index') }}" class="{{ request()->routeIs('admin.accounting.fiscal-periods.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Fiscal Periods</a>
+                            <div class="nav-divider my-0.5 border-t border-gray-100"></div>
+                            <p class="nav-section text-[10px] font-bold uppercase tracking-widest text-gray-400">Period-End &amp; Tax</p>
                             <a href="{{ route('admin.accounting.fixed-assets.index') }}" class="{{ request()->routeIs('admin.accounting.fixed-assets.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Fixed Assets</a>
                             <a href="{{ route('admin.accounting.recurring-entries.index') }}" class="{{ request()->routeIs('admin.accounting.recurring-entries.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Accruals &amp; Recurring</a>
                             <a href="{{ route('admin.accounting.tax-settlements.index') }}" class="{{ request()->routeIs('admin.accounting.tax-settlements.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">VAT &amp; WHT Settlement</a>
-                            <a href="{{ route('admin.accounting.bank-accounts.index') }}" class="{{ request()->routeIs('admin.accounting.bank-accounts.*') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Cash &amp; Bank Accounts</a>
                             @endpermission
+                            </div>
                         </div>
                     </div>
                     @endpermission
