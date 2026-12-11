@@ -91,10 +91,10 @@
             </div>
             <div class="min-w-40">
                 <label class="block text-xs font-medium text-gray-600 mb-1">Account (COA)</label>
-                <select name="category_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
-                    <option value="">All Categories</option>
+                <select name="account_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                    <option value="">All Accounts</option>
                     @foreach($categories as $cat)
-                    <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
+                    <option value="{{ $cat->id }}" @selected(request('account_id') == $cat->id)>{{ $cat->code }} — {{ $cat->name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -298,7 +298,7 @@
                         <span class="block text-xs text-gray-400 mt-0.5">Ref: {{ $expense->reference }}</span>
                         @endif
                     </td>
-                    <td class="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{{ $expense->category?->name ?? '—' }}</td>
+                    <td class="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">@php $coa = $expense->account ?? $expense->category?->account; @endphp{{ $coa ? $coa->code.' — '.$coa->name : ($expense->category?->name ?? '—') }}</td>
                     <td class="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{{ $expense->bankAccount?->name ?? '—' }}</td>
                     <td class="px-4 py-3 text-right font-mono text-xs text-gray-700 whitespace-nowrap">Tsh {{ number_format($expense->amount, 0) }}</td>
                     <td class="px-4 py-3 text-right text-xs whitespace-nowrap">

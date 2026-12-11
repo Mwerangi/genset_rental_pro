@@ -21,7 +21,7 @@ class ExpenseController extends Controller
         $user   = auth()->user();
         $seeAll = PermissionService::can($user, 'view_all_expenses');
 
-        $query = Expense::with(['category', 'bankAccount', 'createdBy'])->orderByDesc('id');
+        $query = Expense::with(['category.account', 'account', 'bankAccount', 'createdBy'])->orderByDesc('id');
 
         if (!$seeAll) {
             $query->where('created_by', $user->id);
@@ -29,8 +29,8 @@ class ExpenseController extends Controller
         if ($request->filled('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
         }
-        if ($request->filled('category_id')) {
-            $query->where('expense_category_id', $request->category_id);
+        if ($request->filled('account_id')) {
+            $query->where('account_id', $request->account_id);
         }
         if ($request->filled('from')) {
             $query->where('expense_date', '>=', $request->from);
@@ -49,7 +49,7 @@ class ExpenseController extends Controller
 
         $perPage    = in_array((int) $request->get('per_page', 25), [10, 25, 50, 100]) ? (int) $request->get('per_page', 25) : 25;
         $expenses   = $query->paginate($perPage)->withQueryString();
-        $categories = ExpenseCategory::where('is_active', true)->orderBy('name')->get();
+        $categories = Account::where('type', 'expense')->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']);
 
         $base = $seeAll ? Expense::query() : Expense::where('created_by', $user->id);
         $stats = [
@@ -65,15 +65,22 @@ class ExpenseController extends Controller
         return view('admin.accounting.expenses.index', compact('expenses', 'categories', 'stats', 'seeAll', 'perPage'));
     }
 
+    private function coaLabel(Expense $e): string
+    {
+        $coa = $e->account ?? $e->category?->account;
+
+        return $coa ? $coa->code . ' — ' . $coa->name : ($e->category?->name ?? '');
+    }
+
     public function export(Request $request)
     {
         $user   = auth()->user();
         $seeAll = PermissionService::can($user, 'view_all_expenses');
 
-        $query = Expense::with(['category', 'bankAccount', 'createdBy', 'approvedBy'])->latest('expense_date');
+        $query = Expense::with(['category.account', 'account', 'bankAccount', 'createdBy', 'approvedBy'])->latest('expense_date');
         if (!$seeAll) $query->where('created_by', $user->id);
         if ($request->filled('status') && $request->status !== 'all') $query->where('status', $request->status);
-        if ($request->filled('category_id')) $query->where('expense_category_id', $request->category_id);
+        if ($request->filled('account_id')) $query->where('account_id', $request->account_id);
         if ($request->filled('from')) $query->where('expense_date', '>=', $request->from);
         if ($request->filled('to')) $query->where('expense_date', '<=', $request->to);
         if ($request->filled('search')) {
@@ -88,13 +95,13 @@ class ExpenseController extends Controller
         return response()->stream(function () use ($expenses) {
             $handle = fopen('php://output', 'w');
             fputs($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['Expense #', 'Date', 'Description', 'Category', 'Bank Account', 'Amount', 'VAT', 'Total', 'Status', 'Reference', 'Source', 'Created By', 'Approved By']);
+            fputcsv($handle, ['Expense #', 'Date', 'Description', 'Account (COA)', 'Bank Account', 'Amount', 'VAT', 'Total', 'Status', 'Reference', 'Source', 'Created By', 'Approved By']);
             foreach ($expenses as $e) {
                 fputcsv($handle, [
                     $e->expense_number,
                     $e->expense_date?->format('d/m/Y'),
                     $e->description,
-                    $e->category?->name ?? '',
+                    $this->coaLabel($e),
                     $e->bankAccount?->name ?? '',
                     number_format($e->amount, 2, '.', ''),
                     number_format($e->vat_amount, 2, '.', ''),
