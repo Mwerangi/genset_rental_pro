@@ -22,7 +22,7 @@
 <body class="font-sans antialiased bg-gray-50">
     <!-- Navigation -->
     <nav class="bg-black text-white fixed w-full top-0 z-50 shadow-lg">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <div class="flex justify-between items-center h-16">
                 <!-- Logo -->
                 <div class="flex items-center">
@@ -94,7 +94,7 @@
 
     <!-- Footer -->
     <footer class="bg-black text-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16 py-12">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
                 <!-- Company Info -->
                 <div class="col-span-1 md:col-span-2">

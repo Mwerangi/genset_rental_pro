@@ -1,7 +1,7 @@
 <x-layouts.public>
     <!-- Hero Section -->
     <section id="home" class="relative overflow-hidden text-gray-900" style="background: #f3f6fa url('{{ asset('images/hero-bg.svg') }}') center/cover no-repeat;">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
             <div class="reveal">
                 <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-sm font-semibold mb-6">
                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"/></svg>
@@ -25,7 +25,7 @@
                 </div>
             </div>
             <div class="reveal">
-                <div class="relative mx-auto" style="max-width: 460px;">
+                <div class="relative mx-auto" style="max-width: 560px;">
                     <img src="{{ asset('images/hero-genset.png') }}" alt="Refrigerated container with generator set and crane truck" class="w-full rounded-3xl shadow-2xl object-cover" style="aspect-ratio: 4/5; object-position: 50% 55%;">
                     <div class="absolute -bottom-3 -left-3 bg-white rounded-xl shadow-lg px-4 py-2 text-sm font-semibold text-gray-800">❄ Reefer genset in the field</div>
                 </div>
@@ -35,7 +35,7 @@
 
     <!-- Stats Strip -->
     <section class="bg-white relative z-10">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 grid grid-cols-2 md:grid-cols-4 divide-x divide-gray-100 -mt-8">
                 <div class="p-6 md:p-8 text-center"><div class="text-3xl md:text-4xl font-extrabold text-red-700"><span class="count" data-to="1000">0</span>+</div><div class="text-sm text-gray-500 mt-1">Successful rentals</div></div>
                 <div class="p-6 md:p-8 text-center"><div class="text-3xl md:text-4xl font-extrabold text-red-700">24/7</div><div class="text-sm text-gray-500 mt-1">Breakdown support</div></div>
@@ -47,7 +47,7 @@
 
     <!-- How It Works -->
     <section id="how" class="py-24 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <div class="text-center mb-14 reveal">
                 <div class="text-red-700 font-semibold text-sm uppercase tracking-wide">How it works</div>
                 <h2 class="text-3xl md:text-4xl font-extrabold mt-2">From request to running in 4 steps</h2>
@@ -67,7 +67,7 @@
 
     <!-- Why Choose Us Section -->
     <section id="services" class="py-24 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <!-- Section Title -->
             <div class="text-center mb-16">
                 <div class="inline-flex items-center gap-2 px-4 py-2 bg-red-50 border border-red-100 rounded-full text-red-600 text-sm font-semibold mb-4">
@@ -205,7 +205,7 @@
 
     <!-- Target Clients Section -->
     <section id="clients" class="py-24 bg-gray-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <!-- Section Title -->
             <div class="text-center mb-16">
                 <div class="inline-flex items-center gap-2 px-4 py-2 bg-red-50 border border-red-100 rounded-full text-red-600 text-sm font-semibold mb-4">
@@ -271,7 +271,7 @@
 
     <!-- Products Section -->
     <section id="products" class="py-24 bg-gray-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <!-- Section Title -->
             <div class="text-center mb-16">
                 <div class="inline-flex items-center gap-2 px-4 py-2 bg-red-50 border border-red-100 rounded-full text-red-600 text-sm font-semibold mb-4">
@@ -289,7 +289,7 @@
             </div>
 
             <!-- Products Grid -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 w-full">
                 <!-- Clip-on Gensets -->
                 <div class="group bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300">
                     <!-- Clean Header with Icon -->
@@ -412,7 +412,7 @@
     @endphp
     @if(count($testimonials))
     <section id="testimonials" class="py-24 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16 text-center">
             <h2 class="text-3xl md:text-4xl font-extrabold mb-12 reveal">What our clients say</h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
                 @foreach($testimonials as $t)
@@ -434,7 +434,7 @@
             <div class="absolute inset-0" style="background-image: radial-gradient(circle at 2px 2px, #DC2626 2px, transparent 0); background-size: 40px 40px;"></div>
         </div>
         
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16 relative z-10">
             <div class="bg-white rounded-2xl p-12 md:p-16 shadow-xl border border-gray-200">
                 <!-- Content -->
                 <div class="text-center">
@@ -486,7 +486,7 @@
 
     <!-- FAQ -->
     <section id="faq" class="py-24 bg-gray-50">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-10 2xl:px-16">
             <h2 class="text-3xl font-extrabold text-center mb-10 reveal">Frequently asked questions</h2>
             <div class="space-y-3">
                 @foreach([
@@ -506,7 +506,7 @@
 
     <!-- Contact Section -->
     <section id="contact" class="py-24 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <!-- Section Title -->
             <div class="text-center mb-16">
                 <div class="inline-flex items-center gap-2 px-4 py-2 bg-red-50 border border-red-100 rounded-full text-red-600 text-sm font-semibold mb-4">
@@ -527,7 +527,7 @@
             </div>
 
             <!-- Contact Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 w-full">
                 <div class="group bg-white rounded-2xl p-8 border-2 border-gray-200 hover:border-red-600 hover:shadow-xl transition-all duration-300 text-center">
                     <div class="w-16 h-16 bg-red-100 group-hover:bg-red-600 rounded-2xl flex items-center justify-center mx-auto mb-6 transition-all duration-300 group-hover:scale-110">
                         <svg class="w-8 h-8 text-red-600 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -574,7 +574,7 @@
     <!-- Instagram Feed Section -->
     @if(!empty($instagramPosts ?? []))
     <section id="instagram" class="py-24 bg-gray-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <div class="text-center mb-14">
                 <span class="inline-block px-4 py-1.5 bg-red-100 text-red-600 rounded-full text-sm font-semibold mb-4">Follow Us</span>
                 <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-3">Latest from Instagram</h2>
