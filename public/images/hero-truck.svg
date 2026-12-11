@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="360 300 1020 460"><defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/><stop offset=".6" stop-color="#eef2f7"/><stop offset="1" stop-color="#f6e7e5"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".45" r=".5">
+      <stop offset="0" stop-color="#e8a5a0" stop-opacity=".35"/><stop offset="1" stop-color="#dc2626" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="trailer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dde4ee"/>
+    </linearGradient>
+    <pattern id="dots" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#94a3b8" opacity=".18"/></pattern>
+    <g id="flake" stroke="#a5b8d4" stroke-width="2" stroke-linecap="round" fill="none">
+      <path d="M0-10V10M-9-5L9 5M-9 5L9-5"/>
+    </g>
+  </defs><rect x="360" y="690" width="1020" height="6" rx="3" fill="#c9d1dc"/>
+  <!-- TRUCK + REEFER TRAILER (right side) -->
+  <g transform="translate(700 330)">
+    <!-- trailer box -->
+    <rect x="0" y="0" width="640" height="270" rx="10" fill="url(#trailer)"/>
+    <rect x="0" y="232" width="640" height="38" fill="#b6c1d1"/>
+    <rect x="0" y="0" width="640" height="10" rx="5" fill="#ffffff" opacity=".6"/>
+    <!-- red stripe + snowflake logo -->
+    <rect x="0" y="150" width="640" height="14" fill="#cf7a75"/>
+    <g transform="translate(320 75) scale(2.6)" stroke="#7da0d6" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M0-14V14M-12-7L12 7M-12 7L12-7"/><circle r="3" fill="#7da0d6"/></g>
+    <!-- reefer unit on trailer nose (clip-on genset) -->
+    <rect x="610" y="40" width="0" height="0"/>
+    <!-- clip-on genset mounted on front of trailer -->
+    <g transform="translate(-92 70)">
+      <rect width="92" height="120" rx="8" fill="#cf7a75"/>
+      <rect x="10" y="12" width="72" height="14" rx="3" fill="#a35d59"/>
+      <g stroke="#a35d59" stroke-width="3"><path d="M14 40H78M14 52H78M14 64H78M14 76H78M14 88H78"/></g>
+      <path d="M52 94 L40 108 L48 108 L44 120 L62 102 L54 102 Z" fill="#f3dc8a"/>
+    </g>
+    <!-- underslung genset -->
+    <g transform="translate(250 270)">
+      <rect width="170" height="46" rx="8" fill="#7b8798"/>
+      <rect x="10" y="8" width="150" height="8" rx="3" fill="#95a1b2"/>
+      <circle cx="30" cy="30" r="6" fill="#cf7a75"/><circle cx="52" cy="30" r="6" fill="#e6cf7a"/>
+      <path d="M100 12 L90 28 L98 28 L94 42 L112 22 L104 22 Z" fill="#f3dc8a"/>
+    </g>
+    <!-- trailer wheels -->
+    <g fill="#5b6676"><circle cx="470" cy="300" r="38"/><circle cx="560" cy="300" r="38"/></g>
+    <g fill="#a9b4c3"><circle cx="470" cy="300" r="16"/><circle cx="560" cy="300" r="16"/></g>
+    <!-- cab -->
+    <g transform="translate(-300 60)">
+      <path d="M0 210 V80 Q0 60 20 55 L120 30 Q150 24 165 50 L190 100 H208 V210 Z" fill="#66738a"/>
+      <path d="M118 40 L150 44 L172 96 H118 Z" fill="#cfe0f5" opacity=".95"/>
+      <rect x="0" y="195" width="208" height="15" fill="#cf7a75"/>
+      <rect x="196" y="150" width="12" height="20" rx="3" fill="#f3dc8a"/>
+    </g>
+    <g fill="#5b6676"><circle cx="-250" cy="300" r="38"/></g><g fill="#a9b4c3"><circle cx="-250" cy="300" r="16"/></g>
+    <!-- speed lines -->
+    <g stroke="#94a3b8" stroke-width="3" stroke-linecap="round" opacity=".35"><path d="M-420 120H-340M-440 170H-330M-410 220H-340"/></g>
+  </g>
+</svg>

@@ -1,119 +1,63 @@
 <x-layouts.public>
     <!-- Hero Section -->
-    <section id="home" class="relative bg-gradient-to-br from-white via-gray-50 to-white py-20 md:py-32 overflow-hidden">
-        <!-- Red Dot Pattern Overlay -->
-        <div class="absolute inset-0 opacity-[0.08]">
-            <div class="absolute inset-0" style="background-image: radial-gradient(circle at 2px 2px, #DC2626 2px, transparent 0); background-size: 40px 40px;"></div>
+    <section id="home" class="relative overflow-hidden text-gray-900" style="background: #f3f6fa url('{{ asset('images/hero-bg.svg') }}') center/cover no-repeat;">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+            <div class="reveal">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-sm font-semibold mb-6">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"/></svg>
+                    <span>Tanzania's cold-chain power specialists</span>
+                </div>
+                <h1 class="text-4xl md:text-5xl xl:text-6xl font-extrabold leading-tight">
+                    Power that keeps your cargo <span class="text-red-700">cold</span> — dock to destination.
+                </h1>
+                <p class="mt-6 text-lg text-gray-600 max-w-xl">
+                    Clip-on and underslung generator sets for refrigerated transport. Delivered, installed and supported 24/7 across Tanzania.
+                </p>
+                <div class="mt-8 flex flex-wrap gap-4">
+                    <button onclick="openQuoteModal()" class="inline-flex items-center gap-2 bg-red-700 hover:bg-red-800 text-white font-semibold px-8 py-4 rounded-lg transition-all shadow-md">
+                        <span>Get Free Quote</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                    </button>
+                    <a href="#products" class="inline-flex items-center border-2 border-gray-300 text-gray-800 hover:bg-white font-semibold px-8 py-4 rounded-lg transition-all">View Generators</a>
+                </div>
+                <div class="mt-10 flex flex-wrap gap-x-8 gap-y-2 text-sm text-gray-600">
+                    <span>✔ Premium equipment</span><span>✔ 24/7 breakdown support</span><span>✔ Nationwide delivery</span>
+                </div>
+            </div>
+            <div class="reveal">
+                <img src="{{ asset('images/hero-truck.svg') }}" alt="Refrigerated truck with generator set" class="w-full h-auto">
+            </div>
         </div>
-        
-        <!-- Decorative Blurred Circles -->
-        <div class="absolute top-20 right-20 w-96 h-96 bg-red-100/40 rounded-full blur-3xl"></div>
-        <div class="absolute bottom-20 left-20 w-80 h-80 bg-red-50/60 rounded-full blur-3xl"></div>
-        
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-                <!-- Left Content Card -->
-                <div>
-                    <div class="bg-white/80 backdrop-blur-sm rounded-2xl p-8 md:p-10 shadow-xl border border-gray-200/50">
-                        <!-- Eyebrow -->
-                        <div class="inline-flex items-center gap-2 px-4 py-2 bg-red-50 border border-red-200 rounded-full text-red-600 text-sm font-semibold mb-6">
-                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"/>
-                            </svg>
-                            <span>Trusted by 1000+ Businesses</span>
-                        </div>
-                        
-                        <!-- Main Heading -->
-                        <h1 class="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 leading-tight text-gray-900">
-                            Build Reliable Power Solutions That Feel <span class="text-red-600">Effortless</span>
-                        </h1>
-                        
-                        <!-- Lead Paragraph -->
-                        <p class="text-lg md:text-xl text-gray-600 mb-8 leading-relaxed">
-                            Tanzania's leading generator rental service for refrigerated transport. Keeping your cold chain logistics powered — from dock to destination.
-                        </p>
-                        
-                        <!-- CTA Buttons -->
-                        <div class="flex flex-wrap gap-4 mb-8">
-                            <button onclick="openQuoteModal()" class="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white font-semibold px-8 py-4 rounded-lg transition-all shadow-lg hover:shadow-xl">
-                                <span>Get Free Quote</span>
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
-                                </svg>
-                            </button>
-                            <a href="#services" class="inline-flex items-center gap-2 bg-white hover:bg-gray-50 text-gray-900 font-semibold px-8 py-4 rounded-lg transition-all border-2 border-gray-300 hover:border-gray-400">
-                                <span>Explore Services</span>
-                            </a>
-                        </div>
-                        
-                        <!-- Mini Stats -->
-                        <div class="flex flex-wrap gap-6 pt-6 border-t border-gray-200">
-                            <div class="flex items-center gap-2 text-sm">
-                                <svg class="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 20 20">
-                                    <path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"/>
-                                </svg>
-                                <span class="text-gray-700 font-medium">Premium Equipment</span>
-                            </div>
-                            <div class="flex items-center gap-2 text-sm">
-                                <svg class="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/>
-                                </svg>
-                                <span class="text-gray-700 font-medium">24/7 Support</span>
-                            </div>
-                            <div class="flex items-center gap-2 text-sm">
-                                <svg class="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 20 20">
-                                    <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/>
-                                </svg>
-                                <span class="text-gray-700 font-medium">Trusted Nationwide</span>
-                            </div>
-                        </div>
+    </section>
+
+    <!-- Stats Strip -->
+    <section class="bg-white relative z-10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 grid grid-cols-2 md:grid-cols-4 divide-x divide-gray-100 -mt-8">
+                <div class="p-6 md:p-8 text-center"><div class="text-3xl md:text-4xl font-extrabold text-red-700"><span class="count" data-to="1000">0</span>+</div><div class="text-sm text-gray-500 mt-1">Successful rentals</div></div>
+                <div class="p-6 md:p-8 text-center"><div class="text-3xl md:text-4xl font-extrabold text-red-700">24/7</div><div class="text-sm text-gray-500 mt-1">Breakdown support</div></div>
+                <div class="p-6 md:p-8 text-center"><div class="text-3xl md:text-4xl font-extrabold text-red-700"><span class="count" data-to="2">0</span></div><div class="text-sm text-gray-500 mt-1">Generator types</div></div>
+                <div class="p-6 md:p-8 text-center"><div class="text-3xl md:text-4xl font-extrabold text-red-700">TZ</div><div class="text-sm text-gray-500 mt-1">Nationwide delivery</div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section id="how" class="py-24 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-14 reveal">
+                <div class="text-red-700 font-semibold text-sm uppercase tracking-wide">How it works</div>
+                <h2 class="text-3xl md:text-4xl font-extrabold mt-2">From request to running in 4 steps</h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8 relative">
+                <div class="hidden md:block absolute top-9 left-[12%] right-[12%] border-t-2 border-dashed border-red-200"></div>
+                @foreach([['Request a quote','Tell us your trailer and route and we reply quickly.'],['Delivery & install','We deliver and fit the genset at your depot.'],['24/7 support','Roadside help and replacement units if needed.'],['Return & invoice','Simple return and a clear invoice in TZS or USD.']] as $i => $step)
+                    <div class="text-center reveal relative">
+                        <div class="w-[72px] h-[72px] mx-auto rounded-full bg-red-700 text-white text-2xl font-bold flex items-center justify-center shadow-lg">{{ $i + 1 }}</div>
+                        <h3 class="font-bold mt-4">{{ $step[0] }}</h3>
+                        <p class="text-sm text-gray-500 mt-1">{{ $step[1] }}</p>
                     </div>
-                </div>
-                
-                <!-- Right Illustration -->
-                <div class="hidden lg:flex items-center justify-center">
-                    <div class="relative w-full max-w-lg">
-                        <!-- Floating Badge -->
-                        <div class="absolute top-8 right-8 bg-white/90 backdrop-blur-md border border-gray-200 rounded-xl p-4 shadow-xl z-20 animate-float">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 bg-red-600 rounded-full flex items-center justify-center">
-                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/>
-                                    </svg>
-                                </div>
-                                <div>
-                                    <div class="text-gray-900 font-bold text-sm">99.9% Uptime</div>
-                                    <div class="text-gray-600 text-xs">Guaranteed</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Main Illustration -->
-                        <div class="relative">
-                            <div class="absolute inset-0 bg-gradient-to-br from-red-200 to-red-100 blur-3xl rounded-full opacity-70"></div>
-                            <svg class="w-full h-auto relative z-10" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <!-- White background circle for contrast -->
-                                <circle cx="200" cy="200" r="150" fill="white" opacity="0.9"/>
-                                
-                                <!-- Background circles with solid colors -->
-                                <circle cx="200" cy="200" r="140" fill="#FEE2E2" opacity="0.8"/>
-                                <circle cx="200" cy="200" r="120" fill="#FECACA" opacity="0.6"/>
-                                
-                                <!-- Main lightning bolt - SOLID and PROMINENT -->
-                                <path d="M200 60 L130 200 L180 200 L140 340 L270 160 L220 160 Z" 
-                                      fill="#DC2626" 
-                                      stroke="#991B1B" 
-                                      stroke-width="4" 
-                                      stroke-linejoin="round"/>
-                                
-                                <!-- Animated rotating circles with SOLID colors -->
-                                <circle cx="200" cy="200" r="160" stroke="#DC2626" stroke-width="4" stroke-dasharray="12 8" opacity="0.9" class="animate-spin-slow"/>
-                                <circle cx="200" cy="200" r="180" stroke="#EF4444" stroke-width="3" stroke-dasharray="8 8" opacity="0.7"/>
-                                <circle cx="200" cy="200" r="200" stroke="#FECACA" stroke-width="2" stroke-dasharray="5 5" opacity="0.5"/>
-                            </svg>
-                        </div>
-                    </div>
-                </div>
+                @endforeach
             </div>
         </div>
     </section>
@@ -457,6 +401,29 @@
         </div>
     </section>
 
+    <!-- Testimonials (add entries to show this section) -->
+    @php
+        $testimonials = [
+            // ['quote' => '...', 'name' => '...', 'role' => 'Company / Industry'],
+        ];
+    @endphp
+    @if(count($testimonials))
+    <section id="testimonials" class="py-24 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <h2 class="text-3xl md:text-4xl font-extrabold mb-12 reveal">What our clients say</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
+                @foreach($testimonials as $t)
+                    <div class="bg-gray-50 rounded-2xl p-7 reveal">
+                        <div class="text-yellow-400 mb-2">★★★★★</div>
+                        <p class="text-gray-600 text-sm">“{{ $t['quote'] }}”</p>
+                        <div class="mt-4 text-sm font-bold">{{ $t['name'] }} <span class="font-normal text-gray-400">· {{ $t['role'] }}</span></div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </section>
+    @endif
+
     <!-- CTA Section -->
     <section class="relative py-24 bg-gradient-to-br from-white via-gray-50 to-white overflow-hidden">
         <!-- Red Dot Pattern Overlay -->
@@ -510,6 +477,26 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="py-24 bg-gray-50">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 class="text-3xl font-extrabold text-center mb-10 reveal">Frequently asked questions</h2>
+            <div class="space-y-3">
+                @foreach([
+                    ['How is hire priced?','Hire is charged per day for the agreed period. Invoices can be issued in TZS or USD.'],
+                    ['Is a deposit required?','A refundable deposit may be requested before delivery and is returned on safe return of the unit. Request a quote for the details.'],
+                    ['What if I keep the unit longer than agreed?','Extra days are billed at the agreed rate on a separate invoice.'],
+                    ['Do you deliver outside Dar es Salaam?','Yes, we deliver across Tanzania, subject to route and schedule.'],
+                ] as $f)
+                    <details class="bg-white border border-gray-200 rounded-xl p-5">
+                        <summary class="font-semibold cursor-pointer">{{ $f[0] }}</summary>
+                        <p class="text-gray-500 text-sm mt-3">{{ $f[1] }}</p>
+                    </details>
+                @endforeach
             </div>
         </div>
     </section>
@@ -619,4 +606,34 @@
         </div>
     </section>
     @endif
+
+    <!-- Floating quote button -->
+    <button onclick="openQuoteModal()" class="fixed bottom-6 right-6 z-40 bg-red-700 hover:bg-red-800 text-white rounded-full shadow-2xl px-5 py-3 font-semibold text-sm">Get Free Quote</button>
+
+    @push('styles')
+    <style>
+        html { scroll-behavior: smooth; }
+        .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+        .reveal.in { opacity: 1; transform: none; }
+        @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+    </style>
+    @endpush
+
+    @push('scripts')
+    <script>
+        (function () {
+            var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, {threshold: .15});
+            document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+            var cio = new IntersectionObserver(function (es) {
+                es.forEach(function (e) {
+                    if (!e.isIntersecting) return;
+                    var el = e.target, to = +el.dataset.to, n = 0, step = Math.max(1, Math.round(to / 60));
+                    var t = setInterval(function () { n = Math.min(to, n + step); el.textContent = n.toLocaleString(); if (n >= to) clearInterval(t); }, 20);
+                    cio.unobserve(el);
+                });
+            }, {threshold: .6});
+            document.querySelectorAll('.count').forEach(function (el) { cio.observe(el); });
+        })();
+    </script>
+    @endpush
 </x-layouts.public>
