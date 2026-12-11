@@ -25,7 +25,10 @@
                 </div>
             </div>
             <div class="reveal">
-                <img src="{{ asset('images/hero-truck.svg') }}" alt="Refrigerated truck with generator set" class="w-full h-auto">
+                <div class="relative mx-auto" style="max-width: 460px;">
+                    <img src="{{ asset('images/hero-genset.png') }}" alt="Refrigerated container with generator set and crane truck" class="w-full rounded-3xl shadow-2xl object-cover" style="aspect-ratio: 4/5; object-position: 50% 55%;">
+                    <div class="absolute -bottom-3 -left-3 bg-white rounded-xl shadow-lg px-4 py-2 text-sm font-semibold text-gray-800">❄ Reefer genset in the field</div>
+                </div>
             </div>
         </div>
     </section>
