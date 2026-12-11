@@ -27,10 +27,10 @@
 
         @if($report === 'expenses')
             <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Category</label>
-                <select name="category_id" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
-                    <option value="">All categories</option>
-                    @foreach($categories as $cat)<option value="{{ $cat->id }}" {{ ($filters['category_id'] ?? '') == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>@endforeach
+                <label class="block text-xs font-medium text-gray-600 mb-1">Ledger account</label>
+                <select name="account_id" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                    <option value="">All accounts</option>
+                    @foreach($ledgerAccounts as $la)<option value="{{ $la->id }}" {{ ($filters['account_id'] ?? '') == $la->id ? 'selected' : '' }}>{{ $la->code }} {{ $la->name }}</option>@endforeach
                 </select>
             </div>
             <div>

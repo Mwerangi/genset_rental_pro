@@ -27,7 +27,7 @@ class AnnualReportService
             'to' => $to,
             'statements' => [
                 $profit,
-                $this->balanceSheet($to, $opening),
+                $this->balanceSheet($from, $to, $opening),
                 $this->cashFlowStatement($from, $to),
                 $this->equityStatement($from, $to),
             ],
@@ -82,17 +82,22 @@ class AnnualReportService
         $prevRev = $sum($prev['revenue']);
         $prevExp = $sum($prev['expenses']);
 
+        $dr = fn (string $scope) => [
+            ['s' => $scope, 'f' => $from, 't' => $to, 'm' => 'period'],
+            ['s' => $scope, 'f' => $pf, 't' => $pt, 'm' => 'period'],
+        ];
+
         $rows = [];
         foreach (['revenue' => 'Revenue', 'expenses' => 'Expenses'] as $k => $heading) {
             $rows[] = ['label' => $heading, 'values' => [null, null], 'type' => 'section'];
             $codes = collect(array_keys($cur[$k]))->merge(array_keys($prev[$k]))->unique()->sort()->values();
             foreach ($codes as $code) {
                 $name = ($cur[$k][$code] ?? $prev[$k][$code])['name'];
-                $rows[] = ['label' => "{$code}  {$name}", 'values' => [$cur[$k][$code]['net'] ?? 0.0, $prev[$k][$code]['net'] ?? 0.0], 'type' => 'line'];
+                $rows[] = ['label' => "{$code}  {$name}", 'values' => [$cur[$k][$code]['net'] ?? 0.0, $prev[$k][$code]['net'] ?? 0.0], 'type' => 'line', 'drill' => $dr("account:{$code}")];
             }
-            $rows[] = ['label' => 'Total ' . strtolower($heading), 'values' => $k === 'revenue' ? [$rev, $prevRev] : [$exp, $prevExp], 'type' => 'subtotal'];
+            $rows[] = ['label' => 'Total ' . strtolower($heading), 'values' => $k === 'revenue' ? [$rev, $prevRev] : [$exp, $prevExp], 'type' => 'subtotal', 'drill' => $dr($k === 'revenue' ? 'type:revenue' : 'type:expense')];
         }
-        $rows[] = ['label' => 'Net profit / (loss)', 'values' => [$net, round($prevRev - $prevExp, 2)], 'type' => 'total'];
+        $rows[] = ['label' => 'Net profit / (loss)', 'values' => [$net, round($prevRev - $prevExp, 2)], 'type' => 'total', 'drill' => $dr('profit')];
 
         return [
             'key' => 'income', 'title' => 'Income Statement (Profit & Loss)',
@@ -103,11 +108,12 @@ class AnnualReportService
         ];
     }
 
-    private function balanceSheet(string $to, string $opening): array
+    private function balanceSheet(string $from, string $to, string $opening): array
     {
         $end = $this->bsBalances($to);
         $start = $this->bsBalances($opening);
 
+        $priorFrom = min(Carbon::parse($from)->subYear()->toDateString(), $opening);
         $rows = [];
         $totals = ['end' => [], 'start' => []];
         $groups = ['asset' => 'Assets', 'liability' => 'Liabilities', 'equity' => 'Equity'];
@@ -122,6 +128,10 @@ class AnnualReportService
                     'label' => "{$code}  " . ($e['name'] ?? $s['name']),
                     'values' => [$e['balance'] ?? 0.0, $s['balance'] ?? 0.0],
                     'type' => 'line',
+                    'drill' => [
+                        ['s' => "account:{$code}", 'f' => $from, 't' => $to, 'm' => 'balance'],
+                        ['s' => "account:{$code}", 'f' => $priorFrom, 't' => $opening, 'm' => 'balance'],
+                    ],
                 ];
             }
             if ($type === 'equity') {

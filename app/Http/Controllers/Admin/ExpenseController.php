@@ -225,12 +225,11 @@ class ExpenseController extends Controller
                 ->with('error', 'Only draft expenses can be edited.');
         }
 
-        $categories   = ExpenseCategory::with('account')->where('is_active', true)->orderBy('name')->get();
         $bankAccounts = BankAccount::where('is_active', true)->orderBy('name')->get();
         $accounts     = Account::where('type', 'expense')->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']);
         $suppliers    = Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name']);
 
-        return view('admin.accounting.expenses.edit', compact('expense', 'categories', 'bankAccounts', 'accounts', 'suppliers'));
+        return view('admin.accounting.expenses.edit', compact('expense', 'bankAccounts', 'accounts', 'suppliers'));
     }
 
     public function update(Request $request, Expense $expense)
@@ -245,7 +244,6 @@ class ExpenseController extends Controller
         }
 
         $data = $request->validate([
-            'expense_category_id' => 'required|exists:expense_categories,id',
             'account_id'          => 'required|exists:accounts,id',
             'bank_account_id'     => 'required|exists:bank_accounts,id',
             'supplier_id'         => 'nullable|exists:suppliers,id',
@@ -263,6 +261,8 @@ class ExpenseController extends Controller
             $data['vat_amount'] = 0;
         }
         $data['total_amount'] = $data['amount'] + ($data['vat_amount'] ?? 0);
+        // The ledger account is the source of truth; keep the legacy category in step with it
+        $data['expense_category_id'] = ExpenseCategory::where('account_id', $data['account_id'])->value('id');
 
         if ($request->hasFile('attachment')) {
             $data['attachment'] = $request->file('attachment')->store('expenses', 'public');

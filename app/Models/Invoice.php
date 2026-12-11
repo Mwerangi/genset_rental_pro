@@ -36,6 +36,10 @@ class Invoice extends Model
         'sent_at',
         'void_at',
         'void_reason',
+        'payment_terms_days',
+        'expired_at',
+        'expired_by',
+        'expiry_reason',
     ];
 
     protected $casts = [
@@ -51,7 +55,11 @@ class Invoice extends Model
         'amount_paid'         => 'decimal:2',
         'sent_at'             => 'datetime',
         'void_at'             => 'datetime',
+        'expired_at'          => 'datetime',
     ];
+
+    public const DEFAULT_TERMS_DAYS = 14;
+    public const DUE_SOON_DAYS = 3;
 
     protected static function boot()
     {
@@ -134,6 +142,20 @@ class Invoice extends Model
         return $this->hasMany(Invoice::class, 'parent_invoice_id');
     }
 
+    public function dueExtensions(): HasMany
+    {
+        return $this->hasMany(InvoiceDueExtension::class)->latest();
+    }
+
+    /** Unpaid, past-due invoices waiting for someone to confirm expiry or extend. */
+    public function scopePendingExpiry($query)
+    {
+        return $query->where('status', 'sent')
+            ->where('amount_paid', '<=', 0)
+            ->where(fn ($q) => $q->whereNull('invoice_type')->orWhere('invoice_type', '!=', 'proforma'))
+            ->whereDate('due_date', '<', now()->toDateString());
+    }
+
     public function currencyChanges(): HasMany
     {
         return $this->hasMany(InvoiceCurrencyChange::class)->latest();
@@ -159,7 +181,7 @@ class Invoice extends Model
 
     public function getIsOverdueAttribute(): bool
     {
-        return !in_array($this->status, ['paid', 'void', 'declined'])
+        return !in_array($this->status, ['paid', 'void', 'declined', 'written_off', 'expired'])
             && $this->due_date
             && now()->isAfter($this->due_date);
     }
@@ -175,6 +197,7 @@ class Invoice extends Model
             'declined'       => 'Declined',
             'disputed'       => 'Disputed',
             'written_off'    => 'Written Off',
+            'expired'        => 'Expired',
             default          => ucfirst($this->status),
         };
     }
@@ -190,6 +213,7 @@ class Invoice extends Model
             'declined'       => 'background:#fee2e2;color:#7f1d1d;',
             'disputed'       => 'background:#fce7f3;color:#9d174d;',
             'written_off'    => 'background:#f3f4f6;color:#6b7280;',
+            'expired'        => 'background:#ffedd5;color:#9a3412;',
             default          => 'background:#f3f4f6;color:#374151;',
         };
     }
@@ -285,7 +309,7 @@ class Invoice extends Model
         $totalPaid = $this->payments()->where('is_reversed', false)->sum('amount');
 
         $status = $this->status;
-        if (!in_array($status, ['void', 'declined', 'written_off'])) {
+        if (!in_array($status, ['void', 'declined', 'written_off', 'expired'])) {
             if ($totalPaid >= $this->total_amount && $this->total_amount > 0) {
                 $status = 'paid';
             } elseif ($totalPaid > 0) {

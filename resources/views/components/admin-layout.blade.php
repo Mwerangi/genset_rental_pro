@@ -304,6 +304,7 @@
                         $totalInvoices   = \App\Models\Invoice::count();
                         $awaitingPayment = \App\Models\Invoice::whereIn('status', ['draft','sent','partially_paid'])->count();
                         $overdueInvoices = \App\Models\Invoice::whereIn('status', ['draft','sent','partially_paid'])->where('due_date', '<', now())->count();
+                        $pendingExpiry = \App\Models\Invoice::pendingExpiry()->count();
                     @endphp
                     <div x-data="{ open: false, invoicesOpen: false }" class="relative">
                         <button @click="open = !open" @keydown.escape="open = false" class="{{ request()->routeIs('admin.accounting.*') || request()->routeIs('admin.invoices.*') ? 'text-red-600 bg-red-50' : 'text-gray-600 hover:text-red-600 hover:bg-gray-50' }} flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
@@ -343,6 +344,10 @@
                                     </a>
                                     @endif
                                     <a href="{{ route('admin.invoices.index', ['status' => 'paid']) }}" class="{{ request()->routeIs('admin.invoices.index') && request('status') === 'paid' ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center gap-2 px-4 py-2 text-sm">Paid</a>
+                                    <a href="{{ route('admin.invoices.expiry') }}" class="{{ request()->routeIs('admin.invoices.expiry') ? 'text-red-600 bg-red-50' : 'text-gray-700 hover:bg-gray-50 hover:text-red-600' }} flex items-center justify-between gap-2 px-4 py-2 text-sm">
+                                        <span>Expiry List</span>
+                                        @if($pendingExpiry > 0)<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-800">{{ $pendingExpiry }}</span>@endif
+                                    </a>
                                 </div>
                             </div>
                             @endpermission

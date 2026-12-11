@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\TaxReportController;
 use App\Http\Controllers\Admin\BudgetController;
 use App\Http\Controllers\Admin\AnnualReportController;
 use App\Http\Controllers\Admin\ListingReportController;
+use App\Http\Controllers\Admin\InvoiceExpiryController;
 use App\Http\Controllers\Admin\EquityController;
 use App\Http\Controllers\Admin\FiscalPeriodController;
 use App\Http\Controllers\Admin\FixedAssetController;
@@ -148,6 +149,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::middleware('permission:view_invoices')->group(function () {
         Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
         Route::get('/invoices/voided', [InvoiceController::class, 'voided'])->name('invoices.voided');
+        Route::get('/invoices/expiry', [InvoiceExpiryController::class, 'index'])->name('invoices.expiry');
         Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
         Route::get('/invoices/{invoice}/preview', [InvoiceController::class, 'previewPdf'])->name('invoices.preview');
         Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'downloadPdf'])->name('invoices.pdf');
@@ -160,6 +162,8 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
             Route::patch('/invoices/{invoice}/zero-rated', [InvoiceController::class, 'toggleZeroRated'])->name('invoices.zero-rated.toggle');
             Route::post('/invoices/{invoice}/change-currency', [InvoiceController::class, 'changeCurrency'])->name('invoices.change-currency');
             Route::post('/invoices/{invoice}/extra-charge', [InvoiceController::class, 'storeExtraCharge'])->name('invoices.extra-charge');
+            Route::post('/invoices/{invoice}/extend-due', [InvoiceExpiryController::class, 'extend'])->name('invoices.extend-due');
+            Route::post('/invoices/{invoice}/reinstate', [InvoiceExpiryController::class, 'reinstate'])->name('invoices.reinstate');
         });
         Route::middleware('permission:send_invoices')->group(function () {
             Route::post('/invoices/{invoice}/mark-sent', [InvoiceController::class, 'markSent'])->name('invoices.mark-sent');
@@ -171,6 +175,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         });
         Route::middleware('permission:void_invoices')->group(function () {
             Route::post('/invoices/{invoice}/void', [InvoiceController::class, 'void'])->name('invoices.void');
+            Route::post('/invoices/{invoice}/confirm-expiry', [InvoiceExpiryController::class, 'confirm'])->name('invoices.confirm-expiry');
         });
         Route::middleware('permission:write_off_invoices')->group(function () {
             Route::post('/invoices/{invoice}/dispute', [InvoiceController::class, 'dispute'])->name('invoices.dispute');
@@ -600,6 +605,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         Route::post('/accounting/budgets', [BudgetController::class, 'update'])->middleware('permission:manage_accounts')->name('accounting.budgets.update');
         Route::get('/accounting/reports/bank-reconciliation', [BankReconciliationReportController::class, 'index'])->name('accounting.reports.bank-reconciliation');
         Route::get('/accounting/reports/annual', [AnnualReportController::class, 'index'])->name('accounting.reports.annual');
+        Route::get('/accounting/reports/annual/drill', [AnnualReportController::class, 'drill'])->name('accounting.reports.annual.drill');
         Route::get('/accounting/reports/annual/pdf', [AnnualReportController::class, 'pdf'])->name('accounting.reports.annual.pdf');
         Route::get('/accounting/reports/annual/excel', [AnnualReportController::class, 'excel'])->name('accounting.reports.annual.excel');
         Route::get('/accounting/reports/listing/{report}', [ListingReportController::class, 'show'])->name('accounting.reports.listing');

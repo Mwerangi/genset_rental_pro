@@ -225,18 +225,33 @@ class JournalEntryService
         );
     }
 
+    /** Re-post an expired invoice when it is reinstated. */
+    public function onInvoiceReinstated(Invoice $invoice): ?JournalEntry
+    {
+        if ((float) $invoice->total_amount <= 0) return null;
+
+        return $this->createAndPost(
+            "Invoice reinstated — {$invoice->invoice_number}",
+            'invoice',
+            $invoice->id,
+            $this->buildInvoiceJeLines($invoice, false),
+            now()->toDateString(),
+            auth()->id()
+        );
+    }
+
     /**
      * When a sent invoice is voided — reverses the sent JE:
      *   DR 4100/4110/4120 Revenue     (reverse)
      *   DR 2120 VAT Payable           (reverse)
      *   CR 1140 Accounts Receivable   (reverse)
      */
-    public function onInvoiceVoided(Invoice $invoice): ?JournalEntry
+    public function onInvoiceVoided(Invoice $invoice, string $action = 'voided'): ?JournalEntry
     {
         if ((float) $invoice->total_amount <= 0) return null;
 
         return $this->createAndPost(
-            "Invoice voided — {$invoice->invoice_number}",
+            "Invoice {$action} — {$invoice->invoice_number}",
             'invoice',
             $invoice->id,
             $this->buildInvoiceJeLines($invoice, true),

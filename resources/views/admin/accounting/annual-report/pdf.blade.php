@@ -12,6 +12,8 @@
         .fs-table, .fs-table td, .fs-table th { font-size: 10px !important; }
         .fs-block { page-break-after: always; }
         .fs-block:last-child { page-break-after: auto; }
+        .ld-block { page-break-after: auto !important; margin-bottom: 14px; }
+        .ld-table, .ld-table td, .ld-table th { font-size: 8.5px !important; }
         @include('admin.accounting.annual-report._styles')
     </style>
 </head>
@@ -22,5 +24,12 @@
         <div class="doc">Generated {{ now()->format('d M Y H:i') }}</div>
     </div>
     @include('admin.accounting.annual-report._statements')
+    @if(! empty($appendix))
+        <div style="page-break-before: always;">
+            <div class="co" style="font-size:14px;margin-bottom:4px;">Supporting Ledger Detail</div>
+            <div class="doc" style="margin-bottom:12px;">Every journal line behind the account figures in the statements</div>
+            @include('admin.accounting.annual-report._ledger-detail')
+        </div>
+    @endif
 </body>
 </html>

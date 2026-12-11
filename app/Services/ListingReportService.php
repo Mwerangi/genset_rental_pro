@@ -37,28 +37,33 @@ class ListingReportService
 
     // ─── Expenses ─────────────────────────────────────────────────────
 
+    private function ledgerLabel(Expense $e, string $fallback = '—'): string
+    {
+        return $e->account ? $e->account->code . ' ' . $e->account->name : ($e->category?->name ?? $fallback);
+    }
+
     private function expenses(string $from, string $to, array $f): array
     {
-        $query = Expense::with(['category', 'supplier', 'bankAccount'])
+        $query = Expense::with(['account', 'category', 'supplier', 'bankAccount'])
             ->whereBetween('expense_date', [$from, $to])
             ->orderBy('expense_date')->orderBy('id');
         if (($f['status'] ?? 'approved_posted') === 'approved_posted') {
             $query->whereIn('status', ['approved', 'posted']);
         }
-        if (! empty($f['category_id'])) {
-            $query->where('expense_category_id', $f['category_id']);
+        if (! empty($f['account_id'])) {
+            $query->where('account_id', $f['account_id']);
         }
         $expenses = $query->get();
 
         $rows = $expenses->map(fn ($e) => [
             $e->expense_date?->format('d M Y'), $e->expense_number, $e->description,
-            $e->category?->name ?? '—', $e->supplier?->name ?? '—', $e->bankAccount?->name ?? '—',
+            $this->ledgerLabel($e), $e->supplier?->name ?? '—', $e->bankAccount?->name ?? '—',
             $e->reference ?? '', (float) $e->amount, (float) $e->vat_amount, (float) $e->total_amount, ucfirst($e->status),
         ])->all();
 
         $sum = fn (Collection $c) => [(float) $c->sum('amount'), (float) $c->sum('vat_amount'), (float) $c->sum('total_amount')];
 
-        $byCategory = $expenses->groupBy(fn ($e) => $e->category?->name ?? 'Uncategorised')->sortKeys()
+        $byCategory = $expenses->groupBy(fn ($e) => $this->ledgerLabel($e, 'Unassigned'))->sortKeys()
             ->map(fn ($g, $name) => array_merge([$name, (float) $g->count()], $sum($g)))->values()->all();
         $byMonth = $expenses->groupBy(fn ($e) => $e->expense_date->format('Y-m'))->sortKeys()
             ->map(fn ($g, $m) => array_merge([Carbon::parse($m . '-01')->format('M Y'), (float) $g->count()], $sum($g)))->values()->all();
@@ -71,7 +76,7 @@ class ListingReportService
             'subtitle' => $this->period($from, $to) . (($f['status'] ?? 'approved_posted') === 'all' ? ' · all statuses' : ' · approved & posted'),
             'currency' => 'TZS',
             'columns' => [
-                ['label' => 'Date'], ['label' => 'Expense #'], ['label' => 'Description'], ['label' => 'Category'], ['label' => 'Supplier'],
+                ['label' => 'Date'], ['label' => 'Expense #'], ['label' => 'Description'], ['label' => 'Ledger Account'], ['label' => 'Supplier'],
                 ['label' => 'Paid From'], ['label' => 'Reference'], ['label' => 'Amount', 'num' => true], ['label' => 'VAT', 'num' => true],
                 ['label' => 'Total', 'num' => true], ['label' => 'Status'],
             ],
@@ -79,7 +84,7 @@ class ListingReportService
             'totals' => ['TOTAL', '', '', '', '', '', '', ...$sum($expenses), ''],
             'kpis' => ['Entries' => (string) $expenses->count(), 'Total expenses' => 'TZS ' . number_format($expenses->sum('total_amount'), 2)],
             'summaries' => [
-                ['title' => 'By category', 'columns' => array_merge([['label' => 'Category']], $sumCols), 'rows' => $byCategory, 'totals' => array_merge(['TOTAL'], $total)],
+                ['title' => 'By ledger account', 'columns' => array_merge([['label' => 'Ledger Account']], $sumCols), 'rows' => $byCategory, 'totals' => array_merge(['TOTAL'], $total)],
                 ['title' => 'By month', 'columns' => array_merge([['label' => 'Month']], $sumCols), 'rows' => $byMonth, 'totals' => array_merge(['TOTAL'], $total)],
             ],
         ];
@@ -216,7 +221,7 @@ class ListingReportService
     {
         $invoices = Invoice::with(['client', 'booking', 'payments'])
             ->where('invoice_type', '!=', 'proforma')
-            ->whereNotIn('status', ['draft', 'void', 'declined'])
+            ->whereNotIn('status', ['draft', 'void', 'declined', 'expired'])
             ->whereBetween('issue_date', [$from, $to])
             ->orderBy('issue_date')->orderBy('id')->get();
 

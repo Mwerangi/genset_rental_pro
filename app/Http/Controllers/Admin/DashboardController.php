@@ -53,12 +53,12 @@ class DashboardController extends Controller
             : null;
 
         $outstandingAmount = $canViewInvoices
-            ? Invoice::whereNotIn('status', ['paid', 'void', 'declined'])
+            ? Invoice::whereNotIn('status', ['paid', 'void', 'declined', 'expired'])
                      ->selectRaw('SUM(total_amount - amount_paid) as total')->value('total') ?? 0
             : null;
 
         $overdueCount = $canViewInvoices
-            ? Invoice::whereNotIn('status', ['paid', 'void', 'declined'])
+            ? Invoice::whereNotIn('status', ['paid', 'void', 'declined', 'expired'])
                      ->whereDate('due_date', '<', $now)->count()
             : null;
 

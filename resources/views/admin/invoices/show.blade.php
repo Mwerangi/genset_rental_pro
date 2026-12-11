@@ -55,7 +55,7 @@
                     <button onclick="document.getElementById('mark-sent-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border" style="border-color:#2563eb;color:#2563eb;">Mark as Sent</button>
                     @endpermission
                 @endif
-                @if(!in_array($invoice->status, ['void','paid','written_off','declined']))
+                @if(!in_array($invoice->status, ['void','paid','written_off','declined','expired']))
                     @permission('write_off_invoices')
                     <button onclick="document.getElementById('dispute-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border border-amber-400 text-amber-700 hover:bg-amber-50">Dispute</button>
                     @endpermission
@@ -65,18 +65,28 @@
                     <button onclick="document.getElementById('writeoff-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border border-gray-400 text-gray-600 hover:bg-gray-50">Write Off</button>
                     @endpermission
                 @endif
-                @if(!in_array($invoice->status, ['void','paid','written_off']))
+                @if(!in_array($invoice->status, ['void','paid','written_off','expired']))
                     @permission('void_invoices')
                     <button onclick="document.getElementById('void-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border border-gray-300 text-gray-600 hover:bg-gray-50">Void</button>
                     @endpermission
                 @endif
                 @php
                     $hasActivePayments = $invoice->payments->where('is_reversed', false)->isNotEmpty();
-                    $canExtra = !$invoice->isProforma() && !in_array($invoice->status, ['draft','void','declined','written_off']);
+                    $canExtra = !$invoice->isProforma() && !in_array($invoice->status, ['draft','void','declined','written_off','expired']);
                 @endphp
-                @if($invoice->isProforma() === false && !in_array($invoice->status, ['void','declined','written_off']))
+                @if($invoice->isProforma() === false && !in_array($invoice->status, ['void','declined','written_off','expired']))
                     @permission('edit_invoices')
                     <button onclick="document.getElementById('currency-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border border-blue-300 text-blue-700 hover:bg-blue-50" title="{{ $hasActivePayments ? 'Locked: payments exist' : 'Change invoice currency' }}">Change Currency</button>
+                    @endpermission
+                @endif
+                @if(!$invoice->isProforma() && in_array($invoice->status, ['draft','sent','partially_paid','disputed']))
+                    @permission('edit_invoices')
+                    <button onclick="document.getElementById('due-date-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold border border-orange-300 text-orange-700 hover:bg-orange-50">Extend Due Date</button>
+                    @endpermission
+                @endif
+                @if($invoice->status === 'expired')
+                    @permission('edit_invoices')
+                    <button onclick="document.getElementById('reinstate-modal').classList.remove('hidden')" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background:#ea580c;">Reinstate Invoice</button>
                     @endpermission
                 @endif
                 @if($canExtra)
@@ -252,7 +262,7 @@
             <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
                 <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
                     <h2 class="font-semibold text-gray-800">Payment History</h2>
-                    @if(!in_array($invoice->status, ['void','declined','written_off','paid']))
+                    @if(!in_array($invoice->status, ['void','declined','written_off','paid','expired']))
                         @permission('record_invoice_payment')
                         <button onclick="document.getElementById('payment-modal').classList.remove('hidden')" class="text-sm px-3 py-1.5 rounded-lg font-semibold text-white" style="background:#dc2626;">
                             + Record Payment
@@ -335,7 +345,7 @@
                                         @endpermission
                                     @elseif($payment->is_reversed)
                                         @permission('record_invoice_payment')
-                                        @if(!in_array($invoice->status, ['void','declined','written_off']))
+                                        @if(!in_array($invoice->status, ['void','declined','written_off','expired']))
                                         <button
                                             onclick="document.getElementById('payment-modal').classList.remove('hidden')"
                                             class="text-xs px-2 py-1 rounded border border-green-300 text-green-700 hover:bg-green-50" title="Record payment again">
@@ -408,6 +418,29 @@
                             <a href="{{ route('admin.invoices.show', $extra) }}" class="font-mono font-semibold text-red-600 hover:underline">{{ $extra->invoice_number }}</a>
                             <span class="text-gray-600">{{ $extra->formatAmount($extra->total_amount, 0) }}</span>
                             <span class="px-2 py-0.5 rounded-full text-xs font-semibold" style="{{ $extra->status_style }}">{{ $extra->status_label }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            @endif
+
+            @if($invoice->status === 'expired')
+            <div class="rounded-xl border px-5 py-4 text-sm" style="background:#fff7ed;border-color:#fdba74;color:#9a3412;">
+                <p class="font-semibold">Expired {{ $invoice->expired_at?->format('d M Y') }}</p>
+                <p class="text-xs mt-1">{{ $invoice->expiry_reason }} — this invoice is no longer counted in receivables or sales. Reinstate it if the client pays.</p>
+            </div>
+            @endif
+
+            @if($invoice->dueExtensions->isNotEmpty())
+            <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b" style="background:#fafafa;">
+                    <h3 class="font-semibold text-gray-800 text-sm">Due Date History</h3>
+                </div>
+                <div class="p-5 space-y-3 text-xs text-gray-600">
+                    @foreach($invoice->dueExtensions as $ext)
+                        <div>
+                            <p class="font-semibold text-gray-800">{{ $ext->old_due_date->format('d M Y') }} → {{ $ext->new_due_date->format('d M Y') }} <span class="font-normal text-gray-400">· {{ $ext->created_at->format('d M Y H:i') }}</span></p>
+                            <p class="italic">{{ $ext->reason ?: 'No reason given' }} — {{ $ext->createdBy?->name }}</p>
                         </div>
                     @endforeach
                 </div>
@@ -680,7 +713,7 @@
     @endif
 
     <!-- Change Currency Modal -->
-    @if(!in_array($invoice->status, ['void','declined','written_off']) && !$invoice->isProforma())
+    @if(!in_array($invoice->status, ['void','declined','written_off','expired']) && !$invoice->isProforma())
     <div id="currency-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.4);" onclick="if(event.target===this) this.classList.add('hidden')">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between px-6 py-5 border-b">
@@ -793,6 +826,44 @@
     </div>
     @endif
 
+    @if(!$invoice->isProforma() && in_array($invoice->status, ['draft','sent','partially_paid','disputed','expired']))
+    @foreach([['due-date-modal', 'Extend Due Date', 'invoices.extend-due', 'Save New Due Date', '#ea580c'], ['reinstate-modal', 'Reinstate Expired Invoice', 'invoices.reinstate', 'Reinstate Invoice', '#ea580c']] as [$mid, $mtitle, $mroute, $mbtn, $mcolor])
+        @if(($mid === 'reinstate-modal') === ($invoice->status === 'expired'))
+        <div id="{{ $mid }}" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.4);" onclick="if(event.target===this) this.classList.add('hidden')">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md" onclick="event.stopPropagation()">
+                <div class="flex items-center justify-between px-6 py-5 border-b">
+                    <h3 class="font-bold text-gray-900 text-lg">{{ $mtitle }}</h3>
+                    <button type="button" onclick="document.getElementById('{{ $mid }}').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <form method="POST" action="{{ route('admin.'.$mroute, $invoice) }}" class="p-6 space-y-4">
+                    @csrf
+                    <p class="text-sm text-gray-500">Current due date: <strong>{{ $invoice->due_date->format('d M Y') }}</strong>@if($invoice->status === 'expired') — reinstating puts the invoice back into receivables.@endif</p>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">New due date <span style="color:#dc2626;">*</span></label>
+                        <input type="date" name="new_due_date" id="{{ $mid }}-date" required min="{{ now()->toDateString() }}" value="{{ now()->addDays(7)->toDateString() }}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                        <div class="flex gap-2 mt-2">
+                            @foreach([7, 14, 30] as $d)
+                                <button type="button" onclick="document.getElementById('{{ $mid }}-date').value = new Date(Date.now() + {{ $d }}*864e5).toISOString().slice(0,10)" class="px-2.5 py-1 text-xs border border-gray-300 rounded-md text-gray-600 hover:bg-gray-50">+{{ $d }} days</button>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Reason / client promise</label>
+                        <input type="text" name="reason" maxlength="255" placeholder="e.g. Client promised to pay on Friday" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" onclick="document.getElementById('{{ $mid }}').classList.add('hidden')" class="px-4 py-2 text-sm border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50">Cancel</button>
+                        <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:{{ $mcolor }};">{{ $mbtn }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        @endif
+    @endforeach
+    @endif
+
     <!-- Mark as Sent Modal -->
     @if($invoice->status === 'draft')
     <div id="mark-sent-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.4);" onclick="if(event.target===this) this.classList.add('hidden')">
@@ -832,7 +903,7 @@
     @endif
 
     <!-- Void Modal -->
-    @if(!in_array($invoice->status, ['void','paid','written_off']))
+    @if(!in_array($invoice->status, ['void','paid','written_off','expired']))
     <div id="void-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.4);" onclick="if(event.target===this) this.classList.add('hidden')">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between px-6 py-5 border-b border-red-100" style="background:#fff7f7;">
@@ -998,7 +1069,7 @@
     @endif
 
     <!-- Dispute Modal -->
-    @if(!in_array($invoice->status, ['void','paid','written_off','declined']))
+    @if(!in_array($invoice->status, ['void','paid','written_off','declined','expired']))
     <div id="dispute-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.4);" onclick="if(event.target===this) this.classList.add('hidden')">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between px-6 py-5 border-b border-amber-100" style="background:#fffbeb;">

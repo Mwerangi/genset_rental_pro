@@ -14,7 +14,13 @@
             @foreach($st['rows'] as $r)
                 <tr class="fs-{{ $r['type'] }}">
                     <td>{{ $r['label'] }}</td>
-                    @foreach($r['values'] as $v)<td style="text-align:right">{{ $fmt($v) }}</td>@endforeach
+                    @foreach($r['values'] as $i => $v)
+                        <td style="text-align:right">
+                            @if(! empty($interactive) && ! empty($r['drill'][$i]) && $v !== null)
+                                <a href="#" class="fs-drill" data-drill='@json($r['drill'][$i])' title="View the entries behind this figure">{{ $fmt($v) }}</a>
+                            @else{{ $fmt($v) }}@endif
+                        </td>
+                    @endforeach
                 </tr>
             @endforeach
             </tbody>

@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\CompanySetting;
-use App\Models\ExpenseCategory;
+use App\Models\Account;
 use App\Models\FiscalYear;
 use App\Services\ListingReportService;
 use App\Support\XlsxWriter;
@@ -22,7 +22,7 @@ class ListingReportController extends Controller
         return view('admin.accounting.listing-reports.index', [
             'data' => $data, 'report' => $report, 'from' => $from, 'to' => $to, 'filters' => $filters,
             'fiscalYears' => FiscalYear::orderByDesc('start_date')->get(),
-            'categories' => $report === 'expenses' ? ExpenseCategory::orderBy('name')->get(['id', 'name']) : collect(),
+            'ledgerAccounts' => $report === 'expenses' ? Account::where('type', 'expense')->orderBy('code')->get(['id', 'code', 'name']) : collect(),
             'bankAccounts' => $report === 'bank-statement' ? BankAccount::orderBy('name')->get(['id', 'name', 'currency']) : collect(),
             'titles' => ListingReportService::REPORTS,
         ]);
@@ -74,13 +74,13 @@ class ListingReportController extends Controller
         abort_unless(isset(ListingReportService::REPORTS[$report]), 404);
         $request->validate([
             'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from',
-            'category_id' => 'nullable|integer', 'status' => 'nullable|in:approved_posted,all', 'bank_account_id' => 'nullable|integer',
+            'account_id' => 'nullable|integer', 'status' => 'nullable|in:approved_posted,all', 'bank_account_id' => 'nullable|integer',
         ]);
 
         return [
             $request->get('from', now()->startOfYear()->toDateString()),
             $request->get('to', now()->endOfYear()->toDateString()),
-            $request->only(['category_id', 'status', 'bank_account_id']),
+            $request->only(['account_id', 'status', 'bank_account_id']),
         ];
     }
 }

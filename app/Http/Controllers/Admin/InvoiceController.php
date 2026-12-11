@@ -20,7 +20,7 @@ class InvoiceController extends Controller
         // Managers who can manage invoices see all; view-only users see only their own
         $seeAll = PermissionService::can($user, 'view_all_invoices');
 
-        $cancelledStatuses = ['void', 'declined', 'written_off'];
+        $cancelledStatuses = ['void', 'declined', 'written_off', 'expired'];
 
         $query = Invoice::with(['client', 'booking', 'createdBy'])
             ->whereNotIn('status', $cancelledStatuses)
@@ -122,7 +122,7 @@ class InvoiceController extends Controller
         if (!PermissionService::can($user, 'view_all_invoices') && $invoice->created_by !== $user->id) {
             abort(403, 'You do not have permission to view this invoice.');
         }
-        $invoice->load(['client', 'booking.genset', 'booking.gensets', 'quotation', 'items', 'payments.recordedBy', 'createdBy', 'parentInvoice', 'extraChargeInvoices', 'currencyChanges.changedBy']);
+        $invoice->load(['client', 'booking.genset', 'booking.gensets', 'quotation', 'items', 'payments.recordedBy', 'createdBy', 'parentInvoice', 'extraChargeInvoices', 'currencyChanges.changedBy', 'dueExtensions.createdBy']);
 
         $bankAccounts = \App\Models\BankAccount::where('is_active', true)
             ->orderBy('name')
@@ -166,7 +166,8 @@ class InvoiceController extends Controller
             'quotation_id'         => $quotation?->id,
             'status'               => 'draft',
             'issue_date'           => now()->toDateString(),
-            'due_date'             => now()->addDays(30)->toDateString(),
+            'due_date'             => now()->addDays(Invoice::DEFAULT_TERMS_DAYS)->toDateString(),
+            'payment_terms_days'   => Invoice::DEFAULT_TERMS_DAYS,
             'subtotal'             => $subtotal,
             'is_zero_rated'        => $isZeroRated,
             'vat_rate'             => $vatRate,
@@ -175,7 +176,7 @@ class InvoiceController extends Controller
             'exchange_rate_to_tzs' => $exRate,
             'total_amount'         => $total,
             'amount_paid'          => 0,
-            'payment_terms'        => $quotation?->payment_terms ?? 'Net 30',
+            'payment_terms'        => $quotation?->payment_terms ?? 'Net ' . Invoice::DEFAULT_TERMS_DAYS,
             'terms_conditions'     => $quotation?->terms_conditions,
             'created_by'           => auth()->id(),
         ]);
@@ -224,7 +225,7 @@ class InvoiceController extends Controller
      */
     public function recordPayment(Request $request, Invoice $invoice)
     {
-        if (in_array($invoice->status, ['void', 'declined', 'written_off'])) {
+        if (in_array($invoice->status, ['void', 'declined', 'written_off', 'expired'])) {
             return back()->with('error', 'Cannot record payment for a ' . $invoice->status . ' invoice.');
         }
 
@@ -328,7 +329,7 @@ class InvoiceController extends Controller
             'reason'        => 'required|string|max:500',
         ]);
 
-        if (in_array($invoice->status, ['void', 'declined', 'written_off'])) {
+        if (in_array($invoice->status, ['void', 'declined', 'written_off', 'expired'])) {
             return back()->with('error', 'The currency of a ' . $invoice->status . ' invoice cannot be changed.');
         }
         if ($validated['currency'] === $invoice->currency) {
@@ -418,7 +419,7 @@ class InvoiceController extends Controller
     {
         $root = $invoice->parent_invoice_id ? $invoice->parentInvoice : $invoice;
 
-        if ($root->isProforma() || in_array($root->status, ['void', 'declined', 'written_off', 'draft'])) {
+        if ($root->isProforma() || in_array($root->status, ['void', 'declined', 'written_off', 'expired', 'draft'])) {
             return back()->with('error', 'Extra charges can only be added to an issued (sent or paid) invoice.');
         }
 
@@ -505,6 +506,14 @@ class InvoiceController extends Controller
         }
 
         $invoice->markSent();
+
+        // Payment terms count from the day the invoice is sent, so it is never overdue on arrival
+        if ($invoice->payment_terms_days) {
+            $due = now()->addDays($invoice->payment_terms_days);
+            if ($due->gt($invoice->due_date)) {
+                $invoice->update(['due_date' => $due->toDateString()]);
+            }
+        }
 
         // Auto-post AR / Revenue / VAT journal entry
         app(JournalEntryService::class)->onInvoiceSent($invoice);
@@ -770,7 +779,7 @@ class InvoiceController extends Controller
      */
     public function dispute(Request $request, Invoice $invoice)
     {
-        if (in_array($invoice->status, ['void', 'paid', 'written_off'])) {
+        if (in_array($invoice->status, ['void', 'paid', 'written_off', 'expired'])) {
             return back()->with('error', 'Cannot dispute a ' . $invoice->status . ' invoice.');
         }
 
@@ -841,14 +850,15 @@ class InvoiceController extends Controller
             'quotation_id'    => $quotation?->id,
             'status'          => 'draft',
             'issue_date'      => now()->toDateString(),
-            'due_date'        => now()->addDays(30)->toDateString(),
+            'due_date'        => now()->addDays(Invoice::DEFAULT_TERMS_DAYS)->toDateString(),
+            'payment_terms_days' => Invoice::DEFAULT_TERMS_DAYS,
             'subtotal'        => $subtotal,
             'is_zero_rated'   => false,
             'vat_rate'        => $vatRate,
             'vat_amount'      => $vatAmount,
             'total_amount'    => $total,
             'amount_paid'     => 0,
-            'payment_terms'   => $quotation?->payment_terms ?? 'Net 30',
+            'payment_terms'   => $quotation?->payment_terms ?? 'Net ' . Invoice::DEFAULT_TERMS_DAYS,
             'terms_conditions'=> $quotation?->terms_conditions,
             'notes'           => 'This is a proforma invoice and is not a tax invoice.',
             'created_by'      => auth()->id(),

@@ -11,3 +11,5 @@
 .fs-check { font-size: 11px; margin-top: 6px; }
 .fs-check.ok { color: #15803d; }
 .fs-check.bad { color: #b91c1c; }
+.fs-drill { color: #1d4ed8; text-decoration: none; border-bottom: 1px dotted #93c5fd; }
+.fs-drill:hover { background: #eff6ff; }

@@ -61,8 +61,8 @@
                                 <span class="text-gray-800 font-medium text-right max-w-[60%] truncate">{{ $expense->description }}</span>
                             </div>
                             <div class="flex justify-between px-4 py-2.5">
-                                <span class="text-gray-500">Category</span>
-                                <span class="text-gray-800">{{ $expense->category?->name ?? '—' }}</span>
+                                <span class="text-gray-500">Ledger account</span>
+                                <span class="text-gray-800">{{ $expense->account ? $expense->account->code.' '.$expense->account->name : ($expense->category?->name ?? '—') }}</span>
                             </div>
                             <div class="flex justify-between px-4 py-2.5">
                                 <span class="text-gray-500">Amount (excl. VAT)</span>
@@ -140,12 +140,9 @@
                         <dd class="text-gray-900 font-medium">{{ $expense->description }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Category</dt>
+                        <dt class="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Ledger account</dt>
                         <dd class="text-gray-900">
-                            {{ $expense->category?->name ?? '—' }}
-                            @if($expense->category?->account)
-                            <span class="ml-1 text-xs text-gray-400">({{ $expense->category->account->code }})</span>
-                            @endif
+                            {{ $expense->account ? $expense->account->code.' '.$expense->account->name : ($expense->category?->name ?? '—') }}
                         </dd>
                     </div>
                     <div>

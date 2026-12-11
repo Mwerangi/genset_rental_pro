@@ -5,11 +5,15 @@
             <h1 class="text-2xl font-bold text-gray-900">Invoices</h1>
             <p class="text-gray-500 mt-1">All active invoices across all bookings</p>
         </div>
+        <div class="flex gap-2">
+        <a href="{{ route('admin.invoices.expiry') }}"
+           class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold border border-orange-300 text-orange-700 hover:bg-orange-50">Expiry List</a>
         <a href="{{ route('admin.invoices.voided') }}"
            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold border border-gray-300 text-gray-600 hover:bg-gray-50">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
             Voided / Cancelled
         </a>
+        </div>
     </div>
 
 

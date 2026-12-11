@@ -27,6 +27,12 @@ Schedule::call(function () {
     }
 })->everyMinute()->name('accounting-daily-close-check')->withoutOverlapping();
 
+// ── Invoice expiry alerts ─────────────────────────────────────────────────────
+Schedule::command('invoices:check-expiry')
+    ->dailyAt('08:00')
+    ->name('invoice-expiry-check')
+    ->withoutOverlapping();
+
 // ── Instagram feed ────────────────────────────────────────────────────────────
 // Warm the landing-page feed cache every 30 minutes, and refresh the long-lived
 // access token weekly so it never expires.
