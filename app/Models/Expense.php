@@ -70,6 +70,13 @@ class Expense extends Model
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
     }
 
+    public function getCoaLabelAttribute(): string
+    {
+        $coa = $this->account ?? $this->category?->account;
+
+        return $coa ? $coa->code . ' — ' . $coa->name : ($this->category?->name ?? '—');
+    }
+
     public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);

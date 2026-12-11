@@ -65,13 +65,6 @@ class ExpenseController extends Controller
         return view('admin.accounting.expenses.index', compact('expenses', 'categories', 'stats', 'seeAll', 'perPage'));
     }
 
-    private function coaLabel(Expense $e): string
-    {
-        $coa = $e->account ?? $e->category?->account;
-
-        return $coa ? $coa->code . ' — ' . $coa->name : ($e->category?->name ?? '');
-    }
-
     public function export(Request $request)
     {
         $user   = auth()->user();
@@ -101,7 +94,7 @@ class ExpenseController extends Controller
                     $e->expense_number,
                     $e->expense_date?->format('d/m/Y'),
                     $e->description,
-                    $this->coaLabel($e),
+                    $e->coa_label,
                     $e->bankAccount?->name ?? '',
                     number_format($e->amount, 2, '.', ''),
                     number_format($e->vat_amount, 2, '.', ''),
